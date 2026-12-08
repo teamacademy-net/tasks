@@ -1,0 +1,14 @@
+{
+  "name": "command-centre",
+  "private": true,
+  "type": "module",
+  "description": "Task & initiative tracker for Team Academy, Team Solutions and RRF",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "notify:dry": "DRY_RUN=1 node scripts/notify.mjs"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "nodemailer": "^10.6.4"
+  }
+}

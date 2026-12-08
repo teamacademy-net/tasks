@@ -1,0 +1,93 @@
+// All database access goes through this file (Supabase JS client).
+// For automated UI tests, window.CC_MOCK_API can replace it.
+
+const cfg = window.CC_CONFIG || {};
+let sb = null;
+
+function client() {
+  if (!sb) {
+    if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) throw new Error('App is not configured yet: Supabase URL / anon key missing (see docs/SETUP_GUIDE.md).');
+    sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+    });
+  }
+  return sb;
+}
+const ok = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
+
+const TABLES = { task: 'tasks', product: 'products', initiative: 'initiatives', template: 'task_templates', person: 'people' };
+
+const realApi = {
+  configured: () => Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey),
+
+  // ---------- auth ----------
+  async session() { return ok(await client().auth.getSession()).session; },
+  onAuth(cb) { client().auth.onAuthStateChange((evt, session) => cb(evt, session)); },
+  async signInPassword(email, password) { return ok(await client().auth.signInWithPassword({ email, password })); },
+  async signInLink(email) {
+    return ok(await client().auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } }));
+  },
+  async resetPassword(email) {
+    return ok(await client().auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname + '#/account' }));
+  },
+  async updatePassword(password) { return ok(await client().auth.updateUser({ password })); },
+  async signOut() { await client().auth.signOut(); },
+
+  // Links this login to its row in "people" (by email) and returns that row.
+  async me() {
+    const c = client();
+    await c.rpc('claim_person');
+    const { data: { user } } = await c.auth.getUser();
+    if (!user) return null;
+    const rows = ok(await c.from('people').select('*').eq('user_id', user.id).limit(1));
+    return rows[0] ? { ...rows[0], authEmail: user.email } : { authEmail: user.email, role: null };
+  },
+
+  // ---------- bulk load ----------
+  async loadAll() {
+    const c = client();
+    const q = (t, order = 'created_at') => c.from(t).select('*').order(order, { ascending: true }).limit(5000);
+    const [domains, categories, stages, people, initiatives, tasks, products, templates] = await Promise.all([
+      q('domains', 'sort'), q('categories', 'sort'), q('pipeline_stages', 'sort'), q('people', 'name'),
+      q('initiatives'), q('tasks', 'deadline'), q('products'), q('task_templates', 'name'),
+    ].map(p => p.then(ok)));
+    return { domains, categories, stages, people, initiatives, tasks, products, templates };
+  },
+
+  // ---------- generic save / delete ----------
+  async save(kind, row) {
+    const t = TABLES[kind];
+    const c = client();
+    const { id, ...rest } = row;
+    if (id) return ok(await c.from(t).update(rest).eq('id', id).select().single());
+    return ok(await c.from(t).insert(rest).select().single());
+  },
+  async insertMany(kind, rows) {
+    const out = [];
+    for (let i = 0; i < rows.length; i += 200) {
+      out.push(...ok(await client().from(TABLES[kind]).insert(rows.slice(i, i + 200)).select()));
+    }
+    return out;
+  },
+  async remove(kind, id) { ok(await client().from(TABLES[kind]).delete().eq('id', id)); },
+  async refetch(kind) { return ok(await client().from(TABLES[kind]).select('*').limit(5000)); },
+
+  // ---------- comments & activity ----------
+  async comments(entityType, entityId) {
+    return ok(await client().from('comments').select('*').eq('entity_type', entityType).eq('entity_id', entityId).order('created_at'));
+  },
+  async addComment(entityType, entityId, body) {
+    return ok(await client().from('comments').insert({ entity_type: entityType, entity_id: entityId, body }).select().single());
+  },
+  async activity(entityType, entityId) {
+    return ok(await client().from('activity_log').select('*').eq('entity_type', entityType).eq('entity_id', entityId).order('created_at', { ascending: false }).limit(50));
+  },
+  async recentActivity(limit = 60) {
+    return ok(await client().from('activity_log').select('*').order('created_at', { ascending: false }).limit(limit));
+  },
+  async stageHistory(productId) {
+    return ok(await client().from('product_stage_history').select('*').eq('product_id', productId).order('entered_at'));
+  },
+};
+
+export const api = window.CC_MOCK_API || realApi;

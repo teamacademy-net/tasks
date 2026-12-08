@@ -1,0 +1,69 @@
+# Daily deadline reminders at 07:00 Qatar (04:00 UTC) and the weekly digest every Sunday 08:00 Qatar (05:00 UTC).
+# GitHub may start scheduled jobs a few minutes late at busy times.
+name: Reminders & digest
+
+on:
+  schedule:
+    - cron: '0 4 * * *'   # every day 07:00 Asia/Qatar
+    - cron: '0 5 * * 0'   # Sunday 08:00 Asia/Qatar
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'What to send'
+        type: choice
+        options: [daily, digest]
+        default: daily
+      dry_run:
+        description: 'Dry run (print e-mails in the log instead of sending)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # only used by the keep-alive step below
+
+concurrency:
+  group: reminders
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --omit=dev --no-audit --no-fund
+      - name: Send reminders / digest
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          MAIL_PROVIDER: ${{ vars.MAIL_PROVIDER || 'smtp' }}
+          SMTP_HOST: ${{ vars.SMTP_HOST || 'smtp.gmail.com' }}
+          SMTP_PORT: ${{ vars.SMTP_PORT || '465' }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          APP_URL: ${{ vars.APP_URL }}
+          DIGEST_EXTRA_TO: ${{ vars.DIGEST_EXTRA_TO }}
+          SCHEDULE: ${{ github.event.schedule }}
+          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'auto' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
+        run: node scripts/notify.mjs
+
+      # GitHub switches off scheduled workflows in public repositories after 60 days without a commit.
+      # This pushes a tiny heartbeat commit once a month so reminders never silently stop.
+      - name: Keep schedule alive
+        if: github.event_name == 'schedule'
+        run: |
+          last=$(git log -1 --format=%ct)
+          if [ $(( $(date +%s) - last )) -gt $(( 45 * 86400 )) ]; then
+            date -u +%FT%TZ > .github/heartbeat
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add .github/heartbeat && git commit -m "chore: keep scheduled reminders active" && git push
+          fi

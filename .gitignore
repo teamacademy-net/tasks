@@ -1,0 +1,7 @@
+node_modules/
+app/config.js
+tests/ui/shots/
+tests/ui/node_modules
+.env
+*.local
+.DS_Store
