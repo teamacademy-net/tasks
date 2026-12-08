@@ -106,9 +106,11 @@ async function main() {
   }
   console.log(`Mode: ${mode} · today (Qatar): ${today} · dry run: ${DRY}`);
 
-  const [people, domains, tasks, products] = await Promise.all([
-    select('people', '&order=name'), select('domains', '&order=sort'), select('tasks', '&limit=10000'), select('products', '&limit=10000'),
+  const [people, domains, tasks, products, stages] = await Promise.all([
+    select('people', '&order=name'), select('domains', '&order=sort'), select('tasks', '&limit=10000'),
+    select('products', '&archived=eq.false&limit=10000'), select('product_stages', '&order=sort&limit=50000'),
   ]);
+  for (const p of products) p.stages = stages.filter(s => s.product_id === p.id);
   const data = { people, domains, tasks, products };
   let failures = 0;
 

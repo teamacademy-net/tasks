@@ -21,7 +21,7 @@ Mobile-first web app on **GitHub Pages**, data and logins in **Supabase**, deadl
 - **Team:** Admin / Member / Viewer roles enforced in the database (row-level security), comments on tasks, products and initiatives, and a full activity log.
 - **Recurring tasks** (weekly / monthly) and **task templates**.
 - **Import / export:** CSV or Excel import with a validation preview, and Excel export of any view or of everything.
-- **Team Academy:** 4 separate trackers (Courses, Master Programs, Certifications, Exam Simulators) with a 7-stage deployment pipeline, auto % complete, per-product progress bar, next due milestone and alerts (missed launch or next-action date, more than 14 days in one stage).
+- **Team Academy:** 4 separate trackers (Courses, Master Programs, Certifications, Exam Simulators) with an 11-stage configurable pipeline per product (Not applicable, assignee, due date, notes, evidence), auto % complete from applicable stages, current stage, per-product progress bar, next due milestone and alerts (missed launch or next-action date, more than 14 days in one stage).
 - **E-mails:** reminder 3 days before, on the deadline day, missed-deadline alert, escalation after 3 days overdue, and a Sunday digest per domain.
 - Installable on the phone home screen (PWA).
 
@@ -31,11 +31,13 @@ Mobile-first web app on **GitHub Pages**, data and logins in **Supabase**, deadl
 app/                    the website (published to GitHub Pages as-is, no build step)
   index.html, css/, js/  app code: js/app.js (routing), js/views/*, js/forms.js, js/productForm.js
   js/rules.js            reminder/alert rules – shared by the app and the e-mail job
-  js/trackers.js         Team Academy tracker fields (add your Excel template columns here)
+  js/trackers.js         Team Academy tracker fields
+  js/views/catalogue.js  website-research review queue + standard stage editor
   vendor/supabase.js     Supabase client library (MIT)
 supabase/
   01_schema.sql          tables, triggers, row-level security
-  02_reference_data.sql  domains, categories, pipeline stages, team members (no tasks)
+  02_reference_data.sql  domains, categories, 11 standard stages, team members (no tasks)
+  04_catalogue_research.sql  teamacademy.net research → review queue (generated)
   03_team_emails.sql     fill in e-mail addresses
 scripts/notify.mjs       daily reminders + Sunday digest (run by GitHub Actions)
 scripts/lib/plan.mjs     who gets which e-mail (pure logic, unit-tested)

@@ -29,15 +29,24 @@ insert into public.categories (domain_id, name, sort) values
   ('RRF', 'Admin', 6)
 on conflict (domain_id, name) do nothing;
 
-insert into public.pipeline_stages (name, pct, sort) values
-  ('Idea', 10, 1),
-  ('Curriculum outline', 20, 2),
-  ('Content development', 45, 3),
-  ('Review & QA', 60, 4),
-  ('LMS setup', 75, 5),
-  ('Shopify & marketing', 90, 6),
-  ('Launched', 100, 7)
-on conflict (name) do update set pct = excluded.pct, sort = excluded.sort;
+-- Default deployment pipeline (applies to all four trackers). Change it later in the app:
+-- Academy → ⚙ Pipeline stages. Changes apply to products created afterwards;
+-- each existing product's own stages are edited on the product itself.
+insert into public.stage_templates (name, sort)
+select v.name, v.sort from (values
+  ('Product and program details verified', 1),
+  ('Curriculum / syllabus reviewed', 2),
+  ('Instructor assigned', 3),
+  ('Learning materials prepared', 4),
+  ('Videos and resources ready', 5),
+  ('LMS setup completed', 6),
+  ('Assessments / mock tests prepared', 7),
+  ('Pricing and enrolment details verified', 8),
+  ('Quality assurance completed', 9),
+  ('Product approved for launch', 10),
+  ('Published / launched', 11)
+) as v(name, sort)
+where not exists (select 1 from public.stage_templates);
 
 -- Team (owners). Emails are added in 03_team_emails.sql.
 insert into public.people (name, role, is_external) values

@@ -6,7 +6,18 @@
   const people = ['Dinesh', 'Devi', 'Seema', 'Mullai'].map((name, i) => ({ id: 'p' + i, name, email: name.toLowerCase() + '@test.local', role: i ? 'member' : 'admin', is_external: name === 'Mullai', active: true, user_id: i === 0 ? 'u0' : null }));
   const domains = [{ id: 'TA', name: 'Team Academy', color: '#7C3AED', sort: 1 }, { id: 'TS', name: 'Team Solutions', color: '#2563EB', sort: 2 }, { id: 'RRF', name: 'RRF (Farm)', color: '#16A34A', sort: 3 }];
   const cats = [['TA', 'Courses'], ['TS', 'Power BI'], ['TS', 'Agentic AI'], ['RRF', 'Water system'], ['RRF', 'Planting']].map(([domain_id, name], i) => ({ id: i + 1, domain_id, name, sort: i }));
-  const stages = [['Idea', 10], ['Curriculum outline', 20], ['Content development', 45], ['Review & QA', 60], ['LMS setup', 75], ['Shopify & marketing', 90], ['Launched', 100]].map(([name, pct], i) => ({ name, pct, sort: i + 1 }));
+  const tplNames = ['Product and program details verified', 'Curriculum / syllabus reviewed', 'Instructor assigned', 'Learning materials prepared', 'Videos and resources ready', 'LMS setup completed', 'Assessments / mock tests prepared', 'Pricing and enrolment details verified', 'Quality assurance completed', 'Product approved for launch', 'Published / launched'];
+  const stageTemplates = tplNames.map((name, i) => ({ id: i + 1, name, sort: i + 1, tracker: null, active: true }));
+  const productStages = [];
+  const recompute = p => {
+    const st = productStages.filter(s => s.product_id === p.id).sort((a, b) => a.sort - b.sort);
+    const app = st.filter(s => s.status !== 'Not applicable'); const done = app.filter(s => s.status === 'Done').length;
+    p.pct_complete = app.length ? Math.round(100 * done / app.length) : 0;
+    const cur = app.find(s => s.status !== 'Done');
+    p.current_stage = cur ? cur.name : app.length ? 'All stages done' : null; p.current_stage_due = cur?.due_date || null;
+    p.current_stage_since = p.current_stage_since || new Date(Date.now() - 20 * 864e5).toISOString();
+  };
+  const addStages = (p, doneN = 0, extra = {}) => { tplNames.forEach((name, i) => productStages.push({ id: uid(), product_id: p.id, name, sort: i + 1, status: i < doneN ? 'Done' : i === doneN ? 'In progress' : 'Not started', evidence: [], ...(extra[i + 1] || {}) })); recompute(p); };
   const ini = [{ id: 'i1', title: 'Fixture initiative A', domain_id: 'TS', owner_id: 'p0', start_date: d(-20), target_date: d(40), status: 'In progress', created_at: d(-20) },
                { id: 'i2', title: 'Fixture initiative B', domain_id: 'RRF', owner_id: 'p2', start_date: d(-60), target_date: d(-3), status: 'In progress', created_at: d(-60) }];
   const T = (title, domain_id, category_id, owner_id, deadline, priority, status, extra = {}) => ({ id: uid(), title, domain_id, category_id, owner_id, deadline, priority, status, pct_complete: status === 'Done' ? 100 : 0, links: [], recurrence: 'none', created_by: 'p0', updated_at: new Date().toISOString(), start_date: d(-5), ...extra });
@@ -14,12 +25,18 @@
     T('Fixture task 3', 'TA', 1, 'p0', d(0), 'P1', 'In progress'), T('Fixture task 4', 'TS', 3, 'p0', d(3), 'P2', 'Blocked'), T('Fixture task 5', 'RRF', 5, 'p3', d(10), 'P3', 'Not started', { recurrence: 'weekly' }),
     T('Fixture task 6', 'TS', 2, 'p1', d(-10), 'P2', 'Done', { initiative_id: 'i1', completed_at: new Date().toISOString() })];
   const products = [
-    { id: 'pr1', tracker: 'course', product_code: 'C-001', name: 'Fixture course', owner_id: 'p1', stage: 'Content development', status: 'In progress', pct_complete: 45, target_launch_date: d(-2), next_action: 'Fixture action', next_action_due: d(5), stage_entered_at: new Date(Date.now() - 20 * 864e5).toISOString(), extra: { course_code: 'X-100', official: true }, stage_due: {} },
-    { id: 'pr2', tracker: 'course', product_code: 'C-002', name: 'Fixture course 2', owner_id: 'p0', stage: 'Launched', status: 'Done', pct_complete: 100, actual_launch_date: d(-30), stage_entered_at: new Date().toISOString(), extra: {}, stage_due: {} },
-    { id: 'pr3', tracker: 'exam_simulator', product_code: 'E-001', name: 'Fixture simulator', owner_id: 'p2', stage: 'Review & QA', status: 'In progress', pct_complete: 60, target_launch_date: d(20), stage_entered_at: new Date().toISOString(), extra: { qbank_target: 300, qbank_done: 120 }, stage_due: { 'LMS setup': d(9) } }];
-  const db = { tasks, products, initiatives: ini, task_templates: [{ id: 't1', name: 'Fixture template', title: 'Fixture', domain_id: 'TS', priority: 'P2', duration_days: 5, recurrence: 'none' }], people };
+    { id: 'pr1', tracker: 'course', product_code: 'C-001', name: 'Fixture course', owner_id: 'p1', status: 'In progress', target_launch_date: d(-2), extra: {}, archived: false },
+    { id: 'pr2', tracker: 'course', product_code: 'C-002', name: 'Fixture course 2', owner_id: 'p0', status: 'Done', actual_launch_date: d(-30), extra: {}, archived: false },
+    { id: 'pr3', tracker: 'exam_simulator', product_code: 'E-001', name: 'Fixture simulator', owner_id: 'p2', status: 'In progress', target_launch_date: d(20), extra: {}, archived: false }];
+  addStages(products[0], 3, { 4: { due_date: d(-3), assignee_id: 'p0' }, 7: { status: 'Not applicable' } });
+  addStages(products[1], 11);
+  addStages(products[2], 5, { 6: { due_date: d(9), assignee_id: 'p2' } });
+  const candidates = [
+    { id: 'c1', suggested_tracker: 'course', tracker: null, name: 'Fixture researched course', description: 'Fixture description', category: 'Courses', product_url: 'https://www.example.test/c1', published_price: '$1', duration: null, modules: 'Module A\nModule B', source_site: 'example.test', source_url: 'https://www.example.test/', researched_on: d(0), flags: ['Also listed under: Fixture category'], review_status: 'pending' },
+    { id: 'c2', suggested_tracker: 'certification', tracker: null, name: 'Fixture researched cert', description: 'x', category: 'Certifications', product_url: 'https://www.example.test/c2', published_price: null, source_site: 'example.test', researched_on: d(0), flags: [], review_status: 'pending' }];
+  const db = { tasks, products, product_stages: productStages, stage_templates: stageTemplates, catalogue_candidates: candidates, initiatives: ini, task_templates: [{ id: 't1', name: 'Fixture template', title: 'Fixture', domain_id: 'TS', priority: 'P2', duration_days: 5, recurrence: 'none' }], people };
   const comments = []; const acts = [];
-  const tbl = { task: 'tasks', product: 'products', initiative: 'initiatives', template: 'task_templates', person: 'people' };
+  const tbl = { task: 'tasks', product: 'products', initiative: 'initiatives', template: 'task_templates', person: 'people', stage: 'product_stages', stageTemplate: 'stage_templates', candidate: 'catalogue_candidates' };
   window.CC_CONFIG = { supabaseUrl: 'mock', supabaseAnonKey: 'mock', appName: 'Command Centre' };
   window.CC_MOCK_API = {
     configured: () => true,
@@ -27,23 +44,27 @@
     onAuth() {}, signInPassword: async () => localStorage.setItem('mock_signed_in', '1'), signInLink: async () => {}, resetPassword: async () => {}, updatePassword: async () => {},
     signOut: async () => localStorage.removeItem('mock_signed_in'),
     me: async () => ({ ...people[0], authEmail: people[0].email }),
-    loadAll: async () => ({ domains, categories: cats, stages, people: db.people, initiatives: db.initiatives, tasks: db.tasks, products: db.products, templates: db.task_templates }),
+    loadAll: async () => ({ domains, categories: cats, stageTemplates: db.stage_templates, people: db.people, initiatives: db.initiatives, tasks: db.tasks, products: db.products.map(p => ({ ...p })), templates: db.task_templates, productStages: db.product_stages.map(s => ({ ...s })), candidates: db.catalogue_candidates.map(c => ({ ...c })) }),
     async save(kind, row) {
       const list = db[tbl[kind]];
       let r = row.id ? list.find(x => x.id === row.id) : null;
       if (r) Object.assign(r, row, { updated_at: new Date().toISOString() }); else { r = { links: [], extra: {}, stage_due: {}, ...row, id: uid(), created_by: 'p0', created_at: new Date().toISOString() }; list.push(r); }
-      if (kind === 'product') { r.pct_complete = stages.find(s => s.name === r.stage).pct; }
+      if (kind === 'stage' && !row.id) Object.assign(r, { status: 'Not started', evidence: [], ...row, id: r.id });
+      if (kind === 'product' && !row.id) addStages(r);
+      if (kind === 'stage') recompute(db.products.find(p => p.id === r.product_id));
       if (kind === 'task' && r.status === 'Done') r.pct_complete = 100;
       acts.unshift({ entity_type: kind, entity_id: r.id, entity_title: r.title || r.name, action: row.id ? 'updated' : 'created', actor_id: 'p0', created_at: new Date().toISOString(), changes: row.id ? { status: [null, r.status] } : null });
       return { ...r };
     },
     async insertMany(kind, rows) { const out = []; for (const r of rows) out.push(await this.save(kind, r)); return out; },
-    async remove(kind, id) { const k = tbl[kind]; db[k] = db[k].filter(x => x.id !== id); },
+    async remove(kind, id) { const k = tbl[kind]; const i = db[k].findIndex(x => x.id === id); const [r] = db[k].splice(i, 1); if (kind === 'stage') recompute(db.products.find(p => p.id === r.product_id)); },
     async refetch(kind) { return db[tbl[kind]]; },
     comments: async (t, id) => comments.filter(c => c.entity_id === id),
     addComment: async (t, id, body) => { const c = { entity_type: t, entity_id: id, body, author_id: 'p0', created_at: new Date().toISOString() }; comments.push(c); return c; },
     activity: async (t, id) => acts.filter(a => a.entity_id === id),
     recentActivity: async () => acts,
-    stageHistory: async id => [{ stage: 'Idea', entered_at: new Date().toISOString() }],
+    productStages: async id => db.product_stages.filter(s => s.product_id === id).map(s => ({ ...s })),
+    refetchProduct: async id => ({ ...db.products.find(p => p.id === id) }),
+    async approveCandidate(id, tracker) { const c = db.catalogue_candidates.find(x => x.id === id); const p = await this.save('product', { tracker, name: c.name, description: c.description, product_url: c.product_url, archived: false, extra: {} }); Object.assign(c, { review_status: 'approved', product_id: p.id, tracker }); return p.id; },
   };
 })();

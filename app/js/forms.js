@@ -23,7 +23,7 @@ function initiativeOptions(domainId, sel) {
 // ---------------------------------------------------------------- comments + activity
 const FIELD_LABELS = { title: 'Title', owner_id: 'Owner', status: 'Status', deadline: 'Deadline', priority: 'Priority', start_date: 'Start', notes: 'Notes',
   domain_id: 'Domain', category_id: 'Category', initiative_id: 'Initiative', links: 'Links', recurrence: 'Repeats', stage: 'Stage', target_launch_date: 'Target launch',
-  next_action: 'Next action', next_action_due: 'Next action due', extra: 'Tracker fields', stage_due: 'Stage dates', target_date: 'Target date', name: 'Name' };
+  next_action: 'Next action', next_action_due: 'Next action due', extra: 'Tracker fields', archived: 'Archived', description: 'Description', target_date: 'Target date', name: 'Name' };
 function describeChange(k, [a, b]) {
   const show = v => {
     if (v === null || v === undefined || v === '') return '—';

@@ -1,6 +1,6 @@
 // CSV / Excel import and Excel export.
 import { api } from './api.js';
-import { S, domain, personName, category, initiative, canWrite, upsertLocal } from './state.js';
+import { S, domain, personName, category, initiative, canWrite, upsertLocal, linkStages } from './state.js';
 import { esc, toast, download, parseCsv, toCsv, ymd, today, STATUSES, $ } from './util.js';
 import { SHARED_FIELDS, TRACKERS, trackerFields } from './trackers.js';
 import { changed } from './forms.js';
@@ -50,7 +50,9 @@ function productRow(p) {
   }
   const known = new Set(trackerFields(p.tracker).map(f => f.key));
   for (const [k, v] of Object.entries(p.extra || {})) if (!known.has(k)) r[k] = v;
-  for (const s of S.stages) if ((p.stage_due || {})[s.name]) r[`Due: ${s.name}`] = p.stage_due[s.name];
+  r['Current stage'] = p.current_stage || '';
+  r['Archived'] = p.archived ? 'Y' : 'N';
+  for (const st of p.stages || []) r[`Stage ${st.sort}: ${st.name}`] = `${st.status}${st.assignee_id ? ' · ' + personName(st.assignee_id) : ''}${st.due_date ? ' · due ' + st.due_date : ''}`;
   return r;
 }
 export function exportProducts(tracker, list) { return exportRows(`${TRACKERS[tracker].label.replace(/\s/g, '-')}-${today()}`, list.map(productRow), TRACKERS[tracker].label); }
@@ -175,22 +177,21 @@ export function mapProductRows(rows, tracker) {
   const all = [...SHARED_FIELDS.map(f => ({ ...f, shared: true })), ...extras];
   const lookup = new Map();
   for (const f of all) { lookup.set(norm(f.label), f); lookup.set(norm(f.key), f); }
-  lookup.set('productid', SHARED_FIELDS[0]); lookup.set('code', SHARED_FIELDS[0]); lookup.set('stage', SHARED_FIELDS.find(f => f.key === 'stage'));
+  lookup.set('productid', SHARED_FIELDS[0]); lookup.set('code', SHARED_FIELDS[0]); lookup.set('url', SHARED_FIELDS.find(f => f.key === 'product_url')); lookup.set('price', SHARED_FIELDS.find(f => f.key === 'published_price'));
   return rows.map(src => {
     const errors = [], warnings = [];
-    const row = { tracker, extra: {}, stage_due: {} };
+    const row = { tracker, extra: {} };
     for (const [k, raw] of Object.entries(src)) {
       if (raw === '' || raw === null || raw === undefined) continue;
-      if (/^due:\s*/i.test(k)) { const st = S.stages.find(s => norm(s.name) === norm(k.replace(/^due:\s*/i, ''))); const dt = parseDate(raw); if (st && dt) row.stage_due[st.name] = dt; continue; }
       const f = lookup.get(norm(k));
-      if (!f) { row.extra[k.trim()] = raw instanceof Date ? ymd(raw) : raw; continue; } // unknown template column – kept
+      if (/^(current stage|archived|stage \d+:.*)$/i.test(k.trim())) continue; // exported pipeline columns are not re-imported
+      if (!f) { row.extra[k.trim()] = raw instanceof Date ? ymd(raw) : raw; continue; } // unknown column – kept
       let v = raw;
       switch (f.type) {
         case 'date': v = parseDate(raw); if (v === undefined) { warnings.push(`${f.label}: "${raw}" is not a date`); v = null; } break;
         case 'number': v = Number(String(raw).replace(/[^0-9.-]/g, '')); if (isNaN(v)) v = null; break;
         case 'bool': v = parseBool(raw); break;
         case 'person': { const p = findPerson(raw); if (!p) warnings.push(`Owner "${raw}" not found`); v = p?.id ?? null; break; }
-        case 'stage': { const st = S.stages.find(s => norm(s.name) === norm(raw) || norm(s.name).startsWith(norm(raw))); if (!st) warnings.push(`Stage "${raw}" → Idea`); v = st?.name || 'Idea'; break; }
         case 'status': v = STATUSES.find(s => norm(s) === norm(raw)) || 'Not started'; break;
         case 'readonly': continue;
         case 'product': { const p = S.products.find(x => x.tracker === f.tracker && (norm(x.name) === norm(raw) || norm(x.product_code) === norm(raw))); v = p?.id ?? null; if (!p) warnings.push(`${f.label} "${raw}" not found`); break; }
@@ -260,6 +261,7 @@ export function renderImport(el) {
             const saved = await api.insertMany(kind, good.map(m => m.row));
             const list = kind === 'task' ? 'tasks' : kind === 'initiative' ? 'initiatives' : 'products';
             saved.forEach(r => upsertLocal(list, r));
+            if (kind === 'product') { S.productStages = (await api.loadAll()).productStages; linkStages(); }
             toast(`Imported ${saved.length} row(s)`); prev.innerHTML = `<p>✓ Imported ${saved.length} row(s).</p>`; fileIn.value = ''; changed();
           } catch (err) { toast(err.message, 'err'); btn.disabled = false; btn.textContent = 'Try again'; }
         };

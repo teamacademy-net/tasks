@@ -9,7 +9,7 @@ export function renderDashboard(el, rerender) {
   const overdue = tasks.filter(isOverdue).sort(byDeadline);
   const week = tasks.filter(isDueThisWeek);
   const blocked = tasks.filter(t => t.status === 'Blocked');
-  const productIssues = S.products.filter(p => (!S.filters.owner || p.owner_id === S.filters.owner) && productAlerts(p, today()).length);
+  const productIssues = S.products.filter(p => !p.archived && (!S.filters.owner || p.owner_id === S.filters.owner) && productAlerts(p, today()).some(a => !a.kind.startsWith('stage_due')));
   const name = S.me?.name ? S.me.name.split(' ')[0] : '';
   const hour = new Date().getHours();
 
@@ -51,7 +51,7 @@ export function renderDashboard(el, rerender) {
 
     ${productIssues.length ? `<section class="card"><div class="row between"><h2>🎓 Academy launch alerts</h2><a href="#/academy" class="small">Trackers →</a></div>
       <ul class="plain">${productIssues.slice(0, 8).map(p => `<li data-product="${p.id}" class="clickable"><b>${esc(p.name)}</b> <span class="muted small">${esc(personName(p.owner_id))}</span><br>
-        <span class="small red">${productAlerts(p, today()).map(a => esc(a.text)).join(' · ')}</span></li>`).join('')}</ul></section>` : ''}
+        <span class="small red">${productAlerts(p, today()).filter(a => !a.kind.startsWith('stage_due')).map(a => esc(a.text)).join(' · ')}</span></li>`).join('')}</ul></section>` : ''}
 
     ${initiativeStrip()}
   `;
@@ -78,7 +78,9 @@ export function renderMyDay(el, rerender, params) {
   const todayList = mine.filter(isDueToday).sort(byDeadline);
   const doing = mine.filter(t => isOpen(t) && t.status === 'In progress' && t.deadline > today()).sort(byDeadline);
   const doneToday = mine.filter(t => t.status === 'Done' && (t.completed_at || '').slice(0, 10) === today());
-  const myProducts = S.products.filter(p => (everyone || p.owner_id === S.me?.id) && p.next_action_due && p.next_action_due <= today() && p.stage !== 'Launched');
+  const myStages = S.products.filter(p => !p.archived).flatMap(p => (p.stages || [])
+    .filter(st => !['Done', 'Not applicable'].includes(st.status) && st.due_date && st.due_date <= today() && (everyone || st.assignee_id === S.me?.id || (!st.assignee_id && p.owner_id === S.me?.id)))
+    .map(st => ({ p, st }))).sort((a, b) => a.st.due_date.localeCompare(b.st.due_date));
 
   el.innerHTML = `
     <header class="page-head"><div><h1>My Day</h1><p class="muted small">${esc(new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}</p></div>
@@ -86,8 +88,8 @@ export function renderMyDay(el, rerender, params) {
     ${!S.me?.id ? '<p class="card">Your login is not linked to a team member yet, so there is nothing assigned to you.</p>' : ''}
     <section class="card"><h2>🔴 Overdue <span class="count">${overdue.length}</span></h2>${taskList(overdue, 'Nothing overdue. 👏')}</section>
     <section class="card"><h2>📅 Due today <span class="count">${todayList.length}</span></h2>${taskList(todayList, 'Nothing due today.')}</section>
-    ${myProducts.length ? `<section class="card"><h2>🎓 Product actions due</h2><ul class="plain">${myProducts.map(p =>
-      `<li class="clickable" data-product="${p.id}"><b>${esc(p.next_action || 'Next action')}</b> <span class="small muted">${esc(p.name)} · ${esc(fmtDate(p.next_action_due))}</span></li>`).join('')}</ul></section>` : ''}
+    ${myStages.length ? `<section class="card"><h2>🎓 Product stages due <span class="count">${myStages.length}</span></h2><ul class="plain">${myStages.map(({ p, st }) =>
+      `<li class="clickable" data-product="${p.id}"><b>${esc(st.name)}</b> <span class="small muted">${esc(p.name)}</span> <span class="small ${st.due_date < today() ? 'red' : 'amber'}">· ${st.due_date < today() ? 'overdue since' : 'due'} ${esc(fmtDate(st.due_date))}</span></li>`).join('')}</ul></section>` : ''}
     <section class="card"><h2>In progress <span class="count">${doing.length}</span></h2>${taskList(doing, 'Nothing else in progress.')}</section>
     ${doneToday.length ? `<section class="card"><h2>✓ Done today <span class="count">${doneToday.length}</span></h2>${taskList(doneToday)}</section>` : ''}
   `;

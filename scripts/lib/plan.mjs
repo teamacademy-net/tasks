@@ -60,16 +60,23 @@ export function planDaily(data, today) {
   }
 
   for (const p of products) {
+    if (p.archived) continue;
     for (const a of productAlerts(p, today)) {
       const k = key('product', p.id, a.kind, a.ref_date);
-      const line = `${TRACKER_LABEL[p.tracker] || p.tracker}: ${p.name}${p.product_code ? ' (' + p.product_code + ')' : ''} · ${owner(p.owner_id)} · ${a.text}`;
-      const toAdmin = ['target_missed', 'next_action_missed', 'stuck'].includes(a.kind);
+      const kind = a.kind.split(':')[0];
+      const who = a.assignee_id ? ` · stage owner ${owner(a.assignee_id)}` : '';
+      const line = `${TRACKER_LABEL[p.tracker] || p.tracker}: ${p.name}${p.product_code ? ' (' + p.product_code + ')' : ''} · product owner ${owner(p.owner_id)}${who} · ${a.text}`;
       if (!sentKeys.has(k)) {
-        add(p.owner_id, 'academy', line, k);
-        if (toAdmin) admins.filter(x => x.id !== p.owner_id).forEach(x => add(x.id, 'academy', line, k));
+        const to = new Set();
+        if (kind === 'stage_due_in_3' || kind === 'stage_due_today') to.add(a.assignee_id || p.owner_id);
+        else if (kind === 'stage_overdue') { to.add(a.assignee_id); to.add(p.owner_id); admins.forEach(x => to.add(x.id)); }
+        else if (['target_missed', 'next_action_missed', 'stuck'].includes(kind)) { to.add(p.owner_id); admins.forEach(x => to.add(x.id)); }
+        else to.add(p.owner_id);
+        if (!p.owner_id && !a.assignee_id) admins.forEach(x => to.add(x.id)); // unowned products go to the admin
+        to.forEach(id => add(id, 'academy', line, k));
         logRows.set(k, { entity_type: 'product', entity_id: p.id, kind: a.kind, ref_date: a.ref_date });
       }
-      if (a.kind === 'target_missed' && a.days > ESCALATE_AFTER_DAYS) admins.forEach(x => add(x.id, 'escalation', line));
+      if ((kind === 'target_missed' || kind === 'stage_overdue') && a.days > ESCALATE_AFTER_DAYS) admins.forEach(x => add(x.id, 'escalation', line));
     }
   }
 
@@ -117,13 +124,14 @@ export function planDigest(data, today) {
       ],
     });
   }
-  if (products.length) {
+  const live = products.filter(p => !p.archived);
+  if (live.length) {
     const groups = Object.entries(TRACKER_LABEL).map(([k, label]) => {
-      const ps = products.filter(p => p.tracker === k);
+      const ps = live.filter(p => p.tracker === k);
       if (!ps.length) return null;
-      const launched = ps.filter(p => p.stage === 'Launched').length;
-      const alerts = ps.flatMap(p => productAlerts(p, today).map(a => `${p.name}: ${a.text}`));
-      return { title: `${label}s: ${ps.length} total · ${launched} launched · avg ${Math.round(ps.reduce((s, p) => s + (p.pct_complete || 0), 0) / ps.length)}%`, lines: alerts };
+      const launched = ps.filter(p => p.pct_complete === 100).length;
+      const alerts = ps.flatMap(p => productAlerts(p, today).filter(a => !a.kind.startsWith('stage_due')).map(a => `${p.name}: ${a.text}`));
+      return { title: `${label}s: ${ps.length} total · ${launched} fully deployed · average ${Math.round(ps.reduce((s, p) => s + (p.pct_complete || 0), 0) / ps.length)}%`, lines: alerts };
     }).filter(Boolean);
     sections.push({ key: 'academy', color: '#0FA3A3', title: 'Team Academy products', summary: '', groups });
   }

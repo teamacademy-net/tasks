@@ -15,7 +15,8 @@ function client() {
 }
 const ok = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
 
-const TABLES = { task: 'tasks', product: 'products', initiative: 'initiatives', template: 'task_templates', person: 'people' };
+const TABLES = { task: 'tasks', product: 'products', initiative: 'initiatives', template: 'task_templates', person: 'people',
+  stage: 'product_stages', stageTemplate: 'stage_templates', candidate: 'catalogue_candidates' };
 
 const realApi = {
   configured: () => Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey),
@@ -47,11 +48,12 @@ const realApi = {
   async loadAll() {
     const c = client();
     const q = (t, order = 'created_at') => c.from(t).select('*').order(order, { ascending: true }).limit(5000);
-    const [domains, categories, stages, people, initiatives, tasks, products, templates] = await Promise.all([
-      q('domains', 'sort'), q('categories', 'sort'), q('pipeline_stages', 'sort'), q('people', 'name'),
+    const [domains, categories, stageTemplates, people, initiatives, tasks, products, templates, productStages, candidates] = await Promise.all([
+      q('domains', 'sort'), q('categories', 'sort'), q('stage_templates', 'sort'), q('people', 'name'),
       q('initiatives'), q('tasks', 'deadline'), q('products'), q('task_templates', 'name'),
+      c.from('product_stages').select('*').order('sort').limit(50000), q('catalogue_candidates', 'name'),
     ].map(p => p.then(ok)));
-    return { domains, categories, stages, people, initiatives, tasks, products, templates };
+    return { domains, categories, stageTemplates, people, initiatives, tasks, products, templates, productStages, candidates };
   },
 
   // ---------- generic save / delete ----------
@@ -85,9 +87,11 @@ const realApi = {
   async recentActivity(limit = 60) {
     return ok(await client().from('activity_log').select('*').order('created_at', { ascending: false }).limit(limit));
   },
-  async stageHistory(productId) {
-    return ok(await client().from('product_stage_history').select('*').eq('product_id', productId).order('entered_at'));
+  async productStages(productId) {
+    return ok(await client().from('product_stages').select('*').eq('product_id', productId).order('sort'));
   },
+  async refetchProduct(id) { return ok(await client().from('products').select('*').eq('id', id).single()); },
+  async approveCandidate(id, tracker) { return ok(await client().rpc('approve_candidate', { p_id: id, p_tracker: tracker || null })); },
 };
 
 export const api = window.CC_MOCK_API || realApi;

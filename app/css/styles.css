@@ -236,3 +236,35 @@ details summary { cursor: pointer; font-weight: 600; color: var(--navy); padding
 .login-card .logo { width: 56px; } .login-card h1 { margin: 10px 0 2px; }
 .login-card .form { margin: 18px 0 8px; }
 .notice { background: var(--amber-soft); color: #7A4A00; padding: 10px 12px; border-radius: 10px; font-size: .88rem; }
+
+/* ---------- configurable pipeline ---------- */
+.pipeline li.blocked { background: var(--orange); } .pipeline li.na { background: repeating-linear-gradient(45deg,#E5EAF0,#E5EAF0 3px,#fff 3px,#fff 6px); }
+.pipeline li.now { background: var(--navy); } .pipeline li.od { outline: 2px solid var(--red); outline-offset: 1px; }
+.pipeline-box { background: #F7FAFC; border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 14px; }
+.pipeline-box h3 { margin: 0; }
+.stages { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+.stage-row { background: #fff; border: 1px solid var(--line); border-left: 5px solid #B7C3D0; border-radius: 10px; padding: 8px 10px; display: grid; gap: 6px; }
+.stage-row.st-done { border-left-color: var(--green); } .stage-row.st-in-progress { border-left-color: var(--teal); }
+.stage-row.st-blocked { border-left-color: var(--orange); } .stage-row.st-not-applicable { opacity: .6; border-left-style: dashed; }
+.stage-row.overdue { border-color: var(--red); background: var(--red-soft); }
+.stage-no { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--navy); color: #fff; font-size: .75rem; display: grid; place-items: center; }
+.stage-name { flex: 1; min-width: 0; font: inherit; font-weight: 600; border: 1px solid transparent; border-radius: 8px; padding: 4px 6px; background: transparent; }
+.stage-name:hover, .stage-name:focus { border-color: var(--line); background: #fff; }
+.stage-row label { display: grid; gap: 2px; font-size: .75rem; font-weight: 600; color: var(--muted); }
+.stage-row select, .stage-row input[type=date], .stage-row textarea, .stage-row input[type=url], .review-group input, [data-new], [data-new-stage-name] {
+  font: inherit; font-size: 15px; padding: 7px 8px; border: 1px solid #CBD5E0; border-radius: 8px; background: #fff; width: 100%; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+@media (max-width: 520px) { .grid3 { grid-template-columns: 1fr 1fr; } .grid3 label:last-child { grid-column: 1 / -1; } }
+.icon-btn:disabled { opacity: .3; }
+.product.archived { opacity: .7; border-top-color: #B7C3D0; }
+
+/* ---------- catalogue review ---------- */
+.badge-inline { background: var(--red); color: #fff; border-radius: 9px; padding: 0 6px; font-size: .72rem; margin-left: 4px; }
+.review-group { margin: 14px 0; }
+.cand { border-top: 4px solid var(--amber); display: grid; gap: 8px; }
+.cand-approved { border-top-color: var(--green); } .cand-rejected { border-top-color: #B7C3D0; opacity: .75; }
+.cand-pill { text-transform: capitalize; }
+.flags { list-style: none; margin: 0; padding: 6px 10px; background: var(--amber-soft); color: #7A4A00; border-radius: 8px; font-size: .8rem; }
+.stages > li, .grid3 > *, .grid2 > *, .cards > * { min-width: 0; }
+.stage-row select, .stage-row input { min-width: 0; max-width: 100%; }
+.stage-row, .stages, .cand { grid-template-columns: minmax(0, 1fr); }

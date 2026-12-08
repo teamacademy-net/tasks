@@ -1,50 +1,52 @@
 // Team Academy product trackers: field definitions.
 //
-// HOW TO MAP YOUR EXCEL TEMPLATE LATER
-// ------------------------------------
+// HOW TO ADD FIELDS LATER
+// -----------------------
 // 1. Shared columns that every tracker has are in SHARED_FIELDS (typed database columns).
 // 2. Columns specific to one tracker are in TRACKERS[x].extras (stored in products.extra).
-// 3. Any other column from your course-deployment Excel template can be added to
-//    TEMPLATE_FIELDS below — it then appears on all four trackers, in the form,
-//    in Excel export and as an import column. No database change is needed.
+// 3. Any other column you want on all four trackers can be added to TEMPLATE_FIELDS
+//    below. It then appears in the form, Excel export and import. No database change needed.
 // 4. Columns in an imported sheet that match nothing are still kept (in "extra")
 //    and shown under "Other imported fields", so no data is lost.
+// The deployment pipeline (stages) is NOT defined here: it is configurable in the app
+// (Academy → ⚙ Stages) and each product has its own editable copy.
 //
 // Field types: text | longtext | number | date | bool | url | select | product (link to
 // another product) | products (several linked products).
 
-export const STAGES_FALLBACK = [
-  ['Idea', 10], ['Curriculum outline', 20], ['Content development', 45], ['Review & QA', 60],
-  ['LMS setup', 75], ['Shopify & marketing', 90], ['Launched', 100],
-].map(([name, pct], i) => ({ name, pct, sort: i + 1 }));
-
 export const DELIVERY_MODES = ['Classroom', 'Virtual live', 'Blended', 'Self-paced online', 'Corporate on-site'];
 
 export const SHARED_FIELDS = [
-  { key: 'product_code', label: 'Product ID', type: 'text' },
-  { key: 'name', label: 'Name', type: 'text', required: true },
-  { key: 'category', label: 'Category', type: 'text' },
-  { key: 'owner_id', label: 'Owner', type: 'person' },
-  { key: 'trainer_sme', label: 'Trainer/SME', type: 'text' },
-  { key: 'delivery_mode', label: 'Delivery mode', type: 'select', options: DELIVERY_MODES },
-  { key: 'duration', label: 'Duration', type: 'text', hint: 'e.g. 5 days / 40 hours' },
-  { key: 'stage', label: 'Current stage', type: 'stage' },
-  { key: 'status', label: 'Status', type: 'status' },
-  { key: 'start_date', label: 'Start date', type: 'date' },
-  { key: 'target_launch_date', label: 'Target launch date', type: 'date' },
-  { key: 'actual_launch_date', label: 'Actual launch date', type: 'date' },
-  { key: 'pct_complete', label: '% complete', type: 'readonly' },
-  { key: 'price_qar', label: 'Price (QAR)', type: 'number' },
-  { key: 'shopify_listed', label: 'Shopify listed', type: 'bool' },
-  { key: 'shopify_link', label: 'Shopify link', type: 'url' },
-  { key: 'lms_uploaded', label: 'LMS uploaded', type: 'bool' },
-  { key: 'lms_link', label: 'LMS link', type: 'url' },
-  { key: 'mkt_brochure', label: 'Marketing: brochure ready', type: 'bool' },
-  { key: 'mkt_ad', label: 'Marketing: ad ready', type: 'bool' },
-  { key: 'mkt_landing_page', label: 'Marketing: landing page ready', type: 'bool' },
-  { key: 'next_action', label: 'Next action', type: 'text' },
-  { key: 'next_action_due', label: 'Next action due', type: 'date' },
-  { key: 'notes_risks', label: 'Notes/risks', type: 'longtext' },
+  { key: 'product_code', label: 'Product ID', type: 'text', group: 'basics' },
+  { key: 'name', label: 'Name', type: 'text', required: true, group: 'basics' },
+  { key: 'description', label: 'Description', type: 'longtext', group: 'basics' },
+  { key: 'category', label: 'Category', type: 'text', group: 'basics', hint: 'as published, e.g. Speciality Program' },
+  { key: 'product_url', label: 'Product URL', type: 'url', group: 'basics' },
+  { key: 'owner_id', label: 'Product owner', type: 'person', group: 'basics' },
+  { key: 'trainer_sme', label: 'Trainer/SME', type: 'text', group: 'basics' },
+  { key: 'delivery_mode', label: 'Delivery mode', type: 'select', options: DELIVERY_MODES, group: 'basics' },
+  { key: 'duration', label: 'Duration', type: 'text', hint: 'e.g. 45 hours', group: 'basics' },
+  { key: 'modules', label: 'Included modules / components', type: 'longtext', group: 'basics' },
+  { key: 'published_price', label: 'Published price', type: 'text', hint: 'exactly as on the website', group: 'basics' },
+  { key: 'price_qar', label: 'Price (QAR)', type: 'number', group: 'basics' },
+  { key: 'status', label: 'Status', type: 'status', group: 'plan' },
+  { key: 'start_date', label: 'Start date', type: 'date', group: 'plan' },
+  { key: 'target_launch_date', label: 'Target launch date', type: 'date', group: 'plan' },
+  { key: 'actual_launch_date', label: 'Actual launch date', type: 'date', group: 'plan' },
+  { key: 'pct_complete', label: '% complete', type: 'readonly', group: 'plan' },
+  { key: 'next_action', label: 'Next action', type: 'text', group: 'plan' },
+  { key: 'next_action_due', label: 'Next action due', type: 'date', group: 'plan' },
+  { key: 'shopify_listed', label: 'Shopify listed', type: 'bool', group: 'launch' },
+  { key: 'shopify_link', label: 'Shopify link', type: 'url', group: 'launch' },
+  { key: 'lms_uploaded', label: 'LMS uploaded', type: 'bool', group: 'launch' },
+  { key: 'lms_link', label: 'LMS link', type: 'url', group: 'launch' },
+  { key: 'mkt_brochure', label: 'Marketing: brochure ready', type: 'bool', group: 'launch' },
+  { key: 'mkt_ad', label: 'Marketing: ad ready', type: 'bool', group: 'launch' },
+  { key: 'mkt_landing_page', label: 'Marketing: landing page ready', type: 'bool', group: 'launch' },
+  { key: 'notes_risks', label: 'Notes/risks', type: 'longtext', group: 'launch' },
+  { key: 'source_site', label: 'Source website', type: 'text', group: 'source' },
+  { key: 'source_url', label: 'Source page', type: 'url', group: 'source' },
+  { key: 'researched_on', label: 'Date researched', type: 'date', group: 'source' },
 ];
 
 // Add the extra columns of your Excel template here, e.g.

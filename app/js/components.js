@@ -1,7 +1,7 @@
 // Re-usable bits of HTML.
 import { S, domain, personName, category, activePeople, saveFilters } from './state.js';
 import { esc, relDue, statusClass, PRIORITIES, isOverdue } from './util.js';
-import { productAlerts, nextMilestone } from './rules.js';
+import { productAlerts, nextMilestone, overdueStages } from './rules.js';
 import { today, fmtDate } from './util.js';
 
 export const domainDot = id => `<span class="dot" style="background:${esc(domain(id).color)}"></span>`;
@@ -63,23 +63,33 @@ export function bindFilterBar(root, rerender) {
   if (sel) sel.addEventListener('change', () => { S.filters.owner = sel.value; saveFilters(); rerender(); });
 }
 
+export function pipelineBar(p) {
+  const st = p.stages || [];
+  return `<ol class="pipeline" aria-label="Pipeline">${st.map(x => {
+    const od = x.status !== 'Done' && x.status !== 'Not applicable' && x.due_date && x.due_date < today();
+    const cls = { Done: 'past', 'In progress': 'now', Blocked: 'blocked', 'Not applicable': 'na' }[x.status] || '';
+    return `<li class="${cls} ${od ? 'od' : ''}" title="${esc(x.sort)}. ${esc(x.name)} – ${esc(x.status)}${x.due_date ? ' · due ' + esc(x.due_date) : ''}"><span></span></li>`;
+  }).join('')}</ol>`;
+}
+
 export function productCard(p) {
-  const alerts = productAlerts(p, today());
-  const ms = nextMilestone(p, S.stages);
-  const stages = S.stages;
-  const idx = stages.findIndex(s => s.name === p.stage);
-  return `<article class="card product ${alerts.length ? 'has-alert' : ''}" data-product="${p.id}">
-    <div class="row between"><div>
-      <div class="title">${esc(p.name)}</div>
-      <div class="meta">${p.product_code ? esc(p.product_code) + ' · ' : ''}${esc(personName(p.owner_id))}${p.trainer_sme ? ' · SME ' + esc(p.trainer_sme) : ''}</div>
+  const alerts = productAlerts(p, today()).filter(a => !a.kind.startsWith('stage_due'));
+  const ms = nextMilestone(p);
+  const odStages = overdueStages(p, today());
+  const done = p.pct_complete === 100;
+  return `<article class="card product ${alerts.length ? 'has-alert' : ''} ${p.archived ? 'archived' : ''}" data-product="${p.id}">
+    <div class="row between"><div class="grow">
+      <div class="title">${esc(p.name)}${p.archived ? ' <span class="pill">Archived</span>' : ''}</div>
+      <div class="meta">${p.product_code ? esc(p.product_code) + ' · ' : ''}Owner: ${esc(personName(p.owner_id))}${p.target_launch_date ? ' · Target ' + esc(fmtDate(p.target_launch_date)) : ''}</div>
     </div><div class="pct">${p.pct_complete || 0}%</div></div>
-    ${progressBar(p.pct_complete, p.stage === 'Launched' ? 'var(--green)' : 'var(--teal)')}
-    <ol class="pipeline" aria-label="Pipeline">${stages.map((s, i) =>
-      `<li class="${i < idx ? 'past' : i === idx ? 'now' : ''}" title="${esc(s.name)} (${s.pct}%)"><span></span></li>`).join('')}</ol>
+    ${progressBar(p.pct_complete, done ? 'var(--green)' : 'var(--teal)')}
+    ${pipelineBar(p)}
+    <div class="small"><b>Current stage:</b> ${esc(p.current_stage || '—')}</div>
     <div class="row between small">
-      <span class="stage">${esc(p.stage)}</span>
-      ${ms ? `<span class="due ${ms.date < today() ? 'red' : ''}">Next: ${esc(ms.label)} · ${esc(fmtDate(ms.date))}</span>` : p.stage === 'Launched' ? `<span class="due muted">Launched ${esc(fmtDate(p.actual_launch_date))}</span>` : '<span class="due muted">No milestone set</span>'}
+      ${ms ? `<span>Next: ${esc(ms.label)}</span><span class="due ${ms.date && ms.date < today() ? 'red' : ''}">${ms.date ? esc(fmtDate(ms.date)) : 'no due date'}</span>`
+        : `<span class="due muted">${done ? 'All stages done' + (p.actual_launch_date ? ' · launched ' + esc(fmtDate(p.actual_launch_date)) : '') : 'No stages'}</span>`}
     </div>
+    ${odStages.length ? `<div class="small red">⏰ ${odStages.length} stage(s) overdue</div>` : ''}
     ${alerts.length ? `<ul class="alerts">${alerts.map(a => `<li>⚠ ${esc(a.text)}</li>`).join('')}</ul>` : ''}
   </article>`;
 }

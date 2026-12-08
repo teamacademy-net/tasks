@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 psql -q -c 'drop database if exists cc_test' -c 'create database cc_test'
-for f in tests/sql/00_supabase_stub.sql supabase/01_schema.sql supabase/02_reference_data.sql; do
+for f in tests/sql/00_supabase_stub.sql supabase/01_schema.sql supabase/02_reference_data.sql supabase/04_catalogue_research.sql supabase/04_catalogue_research.sql; do
   psql -q -d cc_test -v ON_ERROR_STOP=1 -f "$f" >/dev/null 2>&1 || { echo "FAILED loading $f"; psql -d cc_test -v ON_ERROR_STOP=1 -f "$f" 2>&1 | grep ERROR; exit 1; }
 done
 psql -d cc_test -At -v ON_ERROR_STOP=1 -f tests/sql/10_rls_test.sql 2>&1 | grep -v '^$'

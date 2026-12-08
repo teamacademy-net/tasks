@@ -3,13 +3,31 @@ import { api } from './api.js';
 
 export const S = {
   me: null,
-  domains: [], categories: [], stages: [], people: [],
+  domains: [], categories: [], people: [],
   initiatives: [], tasks: [], products: [], templates: [],
+  productStages: [], stageTemplates: [], candidates: [],
   filters: JSON.parse(localStorage.getItem('cc_filters') || '{"domain":"","owner":"","priority":""}'),
 };
 
 export async function loadAll() {
   Object.assign(S, await api.loadAll());
+  linkStages();
+}
+
+// Attach each product's pipeline stages (sorted) as p.stages, used by the rules and screens.
+export function linkStages() {
+  const by = {};
+  for (const st of S.productStages) (by[st.product_id] ||= []).push(st);
+  for (const p of S.products) p.stages = (by[p.id] || []).sort((a, b) => a.sort - b.sort);
+}
+
+// Reload one product and its stages from the database (after stage changes).
+export async function refreshProduct(id) {
+  const [p, stages] = await Promise.all([api.refetchProduct(id), api.productStages(id)]);
+  S.productStages = S.productStages.filter(s => s.product_id !== id).concat(stages);
+  upsertLocal('products', p);
+  linkStages();
+  return S.products.find(x => x.id === id);
 }
 
 export function saveFilters() { localStorage.setItem('cc_filters', JSON.stringify(S.filters)); }
@@ -18,6 +36,7 @@ export const isAdmin = () => S.me?.role === 'admin';
 export const canWrite = () => ['admin', 'member'].includes(S.me?.role);
 export const canEditTask = t => isAdmin() || (canWrite() && (!t.id || t.owner_id === S.me.id || t.created_by === S.me.id));
 export const canEditProduct = p => isAdmin() || (canWrite() && (!p.id || p.owner_id === S.me.id || p.created_by === S.me.id));
+export const canEditStage = (p, st) => canEditProduct(p) || (canWrite() && st.assignee_id && st.assignee_id === S.me?.id);
 
 export const domain = id => S.domains.find(d => d.id === id) || { id, name: id || '—', color: '#8795A1' };
 export const person = id => S.people.find(p => p.id === id);

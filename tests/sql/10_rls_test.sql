@@ -63,18 +63,57 @@ select 'viewer wrote notes?', count(*) from tasks where notes='x';
 select pg_temp.login('00000000-0000-0000-0000-00000000000e','stranger@test.local');
 select 'stranger sees tasks/people', (select count(*) from tasks), (select count(*) from people);
 
--- Products: stage -> pct, history
+-- Products: default 11 stages copied, progress from applicable stages
 select pg_temp.login('00000000-0000-0000-0000-00000000000a','dinesh@test.local');
-insert into products (tracker, product_code, name, owner_id, extra) select 'course','C-1','Test course',(select id from people where name='Devi'),'{"course_code":"PL-300"}';
-update products set stage='Review & QA' where product_code='C-1';
-select 'product', stage, pct_complete, status from products;
-update products set stage='Launched' where product_code='C-1';
-select 'product launched', stage, pct_complete, status, actual_launch_date = current_date from products;
-select 'stage history', count(*) from product_stage_history;
-select 'activity rows', action, count(*) from activity_log group by action order by action;
-select pg_temp.login('00000000-0000-0000-0000-00000000000c','seema@test.local');
-select 'seema sees products', count(*) from products;
+insert into products (tracker, product_code, name, owner_id) select 'course','C-1','Test course',(select id from people where name='Seema');
+select 'stages copied', count(*) from product_stages;
+update product_stages set status='Not applicable' where name like 'Assessments%';
+update product_stages set status='Done' where sort in (1,2);
+update product_stages set assignee_id=(select id from people where name='Devi'), due_date=current_date - 1 where sort=3;
+select 'after 2 of 10 done', pct_complete, current_stage, current_stage_due = current_date - 1 as due_ok, status from products;
+-- Devi: assigned to a stage -> can see the product and update her stage, not rename it
 select pg_temp.login('00000000-0000-0000-0000-00000000000b','devi@test.local');
 select 'devi sees products', count(*) from products;
-select 'devi activity rows', count(*) from activity_log;
+update product_stages set status='Done', notes='trainer confirmed' where sort=3;
+do $$ begin
+  begin update product_stages set name='hacked' where sort=3; raise exception 'assignee could rename'; exception when raise_exception then
+    if sqlerrm = 'assignee could rename' then raise; end if; end;
+end $$;
+update product_stages set status='Done' where sort=4; -- not hers: 0 rows
+select pg_temp.login('00000000-0000-0000-0000-00000000000a','dinesh@test.local');
+select 'after devi', pct_complete, current_stage from products;
+update product_stages set status='Done' where status <> 'Not applicable';
+select 'all done', pct_complete, current_stage, status, actual_launch_date = current_date from products;
+-- Admin re-orders / renames / adds / removes stages
+update product_stages set name='Instructor confirmed', sort=30 where sort=3;
+insert into product_stages (product_id, name, sort, status) select id, 'Extra stage', 40, 'Not started' from products;
+select 'with extra stage', pct_complete, current_stage, status from products;
+delete from product_stages where name='Extra stage';
+select 'extra removed', pct_complete, status from products;
+-- Seema (owner) sees it; Nithya (viewer) sees it read-only
+select pg_temp.login('00000000-0000-0000-0000-00000000000c','seema@test.local');
+select 'owner sees products', count(*) from products;
+select pg_temp.login('00000000-0000-0000-0000-00000000000d','nithya@test.local');
+update product_stages set notes='viewer edit';
+select 'viewer edited stages?', count(*) from product_stages where notes='viewer edit';
+select 'viewer sees candidates', count(*) from catalogue_candidates;
+-- Catalogue review: approve creates product with stages; existing products never overwritten
+reset role;
+insert into catalogue_candidates (suggested_tracker, name, description, product_url, published_price, source_site, researched_on)
+values ('course','Researched course','From site','https://www.example.test/a','$10','teamacademy.net',current_date),
+       ('certification','Dup of existing','x','https://www.example.test/b','$1','teamacademy.net',current_date);
+update products set product_url='https://www.example.test/b';
+set role authenticated;
+select pg_temp.login('00000000-0000-0000-0000-00000000000b','devi@test.local');
+do $$ begin
+  begin perform approve_candidate((select id from catalogue_candidates limit 1)); raise exception 'member approved'; exception when raise_exception then
+    if sqlerrm = 'member approved' then raise; end if; end;
+end $$;
+select pg_temp.login('00000000-0000-0000-0000-00000000000a','dinesh@test.local');
+select 'approve new', (approve_candidate((select id from catalogue_candidates where name='Researched course'), 'master_program')) is not null;
+select 'approve dup links existing', approve_candidate((select id from catalogue_candidates where name='Dup of existing')) = (select id from products where product_code='C-1');
+select 'products now', count(*), string_agg(tracker||':'||name, ', ' order by name) from products;
+select 'existing name kept', name from products where product_code='C-1';
+select 'new product stages', count(*) from product_stages s join products p on p.id=s.product_id where p.name='Researched course';
+select 'activity rows', action, count(*) from activity_log group by action order by action;
 reset role;

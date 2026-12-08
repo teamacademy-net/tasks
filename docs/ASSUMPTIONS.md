@@ -2,11 +2,11 @@
 
 ## What I need from you
 
-1. **Your pending task list** (spec §7). Use [`seed/tasks_template.csv`](../seed/tasks_template.csv) or any sheet with `Domain | Category | Task | Owner | Deadline | Priority`, then import it in the app. No tasks were invented, so the app starts empty.
-2. **Your course-deployment Excel template**: the column headers plus one sample row (spec §5 placeholder). Until then the four trackers use the detailed field list from §5. Once I have the headers I'll add any missing columns to `TEMPLATE_FIELDS` in `app/js/trackers.js`, and that needs no database change. You can already import the real sheet: columns that aren't recognised are kept under *Other imported fields*.
+1. **Create the empty public repository** `teamacademy-net/command-centre` (setup guide step 1) and tell me, so I can upload the code.
+2. **Your pending task list**, whenever you're ready. Use [`seed/tasks_template.csv`](../seed/tasks_template.csv) or just send the list. No tasks were invented, so the app starts empty.
 3. **Team e-mail addresses** for the 13 people (in `supabase/03_team_emails.sql` or **More → Team**). Yours is needed before your first login.
-4. **The e-mail account that sends reminders**: a Gmail/Google Workspace address with an app password, or a free Brevo account. Is teamacademy.net on Google Workspace or Microsoft 365? That decides which is easier.
-5. **Make the repository public** (Settings → Change visibility). Free GitHub Pages needs it (see below).
+4. **The e-mail account that sends reminders**: Gmail/Google Workspace with an app password, or a free Brevo account (setup guide step 5 shows how to tell which fits).
+5. **Review the 46 researched products** in the app (setup guide step 11).
 6. Confirm the decisions marked ❓ below, or tell me what to change.
 
 ## Cost: QAR 0
@@ -50,10 +50,17 @@ Free-tier side effects (already handled):
 - WhatsApp / Telegram is **not** built (phase 2). The job is structured so another channel can be added in `scripts/notify.mjs`.
 
 **Team Academy trackers**
-- One `products` table holds all four trackers (column `tracker`), so dashboards and exports work across them. The shared §5 fields are real columns, and tracker-specific fields are in a flexible `extra` column.
-- **% complete is automatic from the stage** (Idea 10 → Launched 100). Moving to *Launched* sets the actual launch date to today if it's empty.
-- **Next due milestone** = the soonest of: the next stage's due date (optional, per stage), the next-action due date, or the target launch date.
-- "Linked courses" (Master Programs) and "Linked certification" (Exam Simulators) pick from the other trackers.
+- There is **no course-deployment Excel template**, so nothing requires an upload. The four trackers (Courses, Master Programs, Certifications, Exam Simulators) were started from research of the public website instead. See [`catalogue/RESEARCH_REPORT.md`](../catalogue/RESEARCH_REPORT.md).
+- **Website research is not treated as confirmed data.** It loads into a review queue (`catalogue_candidates`). Only products the admin approves are created in the trackers. Details the website doesn't publish are left empty, never guessed.
+- A product listed in several website sections appears **once**, with a ⚑ flag naming the other sections, instead of being duplicated. Possible duplicate pages and exam-prep pages that might belong under Certifications are also flagged.
+- **A future website refresh never overwrites or deletes.** New finds join the queue. Approving an item whose web address already exists links to the existing product and leaves its details unchanged. Removing a product is a manual admin action; members and owners can archive instead.
+- ❓ I placed items according to the website's own sections: "Instructor Led Programs" → Courses, "Master Programs" → Master Programs, the "Certifications" section (PMP, CPHQ, ITIL 4…) → Certifications. Courses whose page names an exam (e.g. Power BI PL-300) stay under Courses with a flag. Change the Tracker on the review card if you prefer.
+- **Exam Simulators starts empty**: none are sold on the public site (Exam Labs is behind the TalentLMS login). Add them manually.
+- **Pipeline**: every new product gets a copy of the 11 standard stages. Admin can rename, add, remove and reorder the standard list (**Academy → ⚙ Stages**, affects new products only). The admin or the product owner can rename, add, remove and reorder one product's stages. Each stage has status (Not started, In progress, Blocked, Done, Not applicable), assignee, due date, notes and evidence links. A stage's assignee can update its status, due date, notes and evidence, but can't rename or remove it.
+- **% complete** = Done stages ÷ applicable stages (Not applicable stages are excluded). **Current stage** = the first applicable stage that isn't Done. When every applicable stage is Done, status becomes *Launched* and the actual launch date is set to today if empty.
+- **Next milestone** = the next stage with a due date (and who it's assigned to). If no stage has a date, it falls back to the target launch date.
+- "Sits in one stage for more than 14 days" counts from when the current stage last changed.
+- Shared fields are real columns. Tracker-specific fields (exam code, linked courses, etc.) are kept in a flexible `extra` column. "Linked courses" and "Linked certification" pick from the other trackers.
 
 ## Limits of this version
 - Calendar and Gantt are built in (no extra libraries). Bars can't be dragged to change dates. Edit the dates in the form.
