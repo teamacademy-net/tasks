@@ -1,6 +1,6 @@
 // Edit sheets for tasks, initiatives and templates, plus the shared comments/activity panel.
 import { api } from './api.js';
-import { S, isAdmin, canWrite, canEditTask, domain, personName, person, upsertLocal, removeLocal, activePeople } from './state.js';
+import { S, isAdmin, canWrite, canEditTask, domain, personName, person, upsertLocal, removeLocal, activePeople, canChangeStatus } from './state.js';
 import { esc, openSheet, toast, formData, confirmBox, today, addDays, fmtDateTime, safeUrl, STATUSES, PRIORITIES, RECURRENCE, $, $$ } from './util.js';
 import { pctDone } from './rules.js';
 import { taskList, progressBar } from './components.js';
@@ -101,12 +101,12 @@ export function openTask(idOrDefaults = {}) {
         <label>Initiative<select name="initiative_id" ${dis}>${initiativeOptions(t.domain_id, t.initiative_id)}</select></label>
         <label>Owner<select name="owner_id" required ${dis}>${peopleOptions(t.owner_id)}</select></label>
         <label>Priority<select name="priority" ${dis}>${PRIORITIES.map(p => opt(p, { P1: 'P1 – High', P2: 'P2 – Medium', P3: 'P3 – Low' }[p], t.priority)).join('')}</select></label>
-        <label>Status<select name="status" ${dis}>${STATUSES.map(x => opt(x, x, t.status)).join('')}</select></label>
+        <label>Status<select name="status" ${dis || (canChangeStatus(t) ? '' : 'disabled title="Only the person doing the task updates its status"')}>${STATUSES.map(x => opt(x, x, t.status)).join('')}</select></label>
         <label>Repeats<select name="recurrence" ${dis}>${Object.entries(RECURRENCE).map(([k, v]) => opt(k, v, t.recurrence)).join('')}</select></label>
         <label>Start date<input type="date" name="start_date" value="${esc(t.start_date)}" ${dis}></label>
         <label>Deadline<input type="date" name="deadline" required value="${esc(t.deadline)}" ${dis}></label>
       </div>
-      <label><span>% complete: <output>${t.pct_complete || 0}</output>%</span><input type="range" min="0" max="100" step="5" name="pct_complete" value="${t.pct_complete || 0}" ${dis}></label>
+      <label><span>% complete: <output>${t.pct_complete || 0}</output>%</span><input type="range" min="0" max="100" step="5" name="pct_complete" value="${t.pct_complete || 0}" ${dis || (canChangeStatus(t) ? '' : 'disabled')}></label>
       <label>Notes<textarea name="notes" rows="3" ${dis}>${esc(t.notes)}</textarea></label>
       <div><span class="label">Attachments / links</span><div data-links></div></div>
       ${existing ? `<p class="muted small">Created by ${esc(personName(t.created_by))} · last updated ${esc(fmtDateTime(t.updated_at))}${t.updated_by ? ' by ' + esc(personName(t.updated_by)) : ''}</p>` : ''}
@@ -150,6 +150,7 @@ export function openTask(idOrDefaults = {}) {
     if (d.start_date && d.start_date > d.deadline) return toast('Start date is after the deadline', 'err');
     d.category_id = d.category_id ? Number(d.category_id) : null;
     d.links = state.links;
+    if (!canChangeStatus(t)) { delete d.status; delete d.pct_complete; }
     const row = { ...d, id: existing?.id };
     try {
       const saved = await api.save('task', row);

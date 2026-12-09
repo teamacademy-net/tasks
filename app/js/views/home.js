@@ -1,5 +1,5 @@
 // Dashboard and My Day.
-import { S, applyFilters, domain, isAdmin, personName } from '../state.js';
+import { S, applyFilters, domain, isAdmin, personName, FEATURES } from '../state.js';
 import { esc, today, fmtDate, isOverdue, isDueThisWeek, isDueToday, isOpen, byDeadline } from '../util.js';
 import { filterBar, bindFilterBar, taskList, progressBar, domainDot } from '../components.js';
 import { productAlerts, pctDone } from '../rules.js';
@@ -9,7 +9,7 @@ export function renderDashboard(el, rerender) {
   const overdue = tasks.filter(isOverdue).sort(byDeadline);
   const week = tasks.filter(isDueThisWeek);
   const blocked = tasks.filter(t => t.status === 'Blocked');
-  const productIssues = S.products.filter(p => !p.archived && (!S.filters.owner || p.owner_id === S.filters.owner) && productAlerts(p, today()).some(a => !a.kind.startsWith('stage_due')));
+  const productIssues = !FEATURES.academy ? [] : S.products.filter(p => !p.archived && (!S.filters.owner || p.owner_id === S.filters.owner) && productAlerts(p, today()).some(a => !a.kind.startsWith('stage_due')));
   const name = S.me?.name ? S.me.name.split(' ')[0] : '';
   const hour = new Date().getHours();
 
@@ -21,7 +21,7 @@ export function renderDashboard(el, rerender) {
       <a class="kpi red" href="#/tasks?show=overdue"><b>${overdue.length}</b><span>Overdue</span></a>
       <a class="kpi amber" href="#/tasks?show=week"><b>${week.length}</b><span>Due this week</span></a>
       <a class="kpi orange" href="#/tasks?show=blocked"><b>${blocked.length}</b><span>Blocked</span></a>
-      <a class="kpi teal" href="#/academy"><b>${productIssues.length}</b><span>Academy alerts</span></a>
+      ${FEATURES.academy ? `<a class="kpi teal" href="#/academy"><b>${productIssues.length}</b><span>Academy alerts</span></a>` : ''}
     </section>
 
     <section class="card">

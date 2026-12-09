@@ -23,6 +23,12 @@ Free-tier side effects (already handled):
 - **GitHub disables schedules** in public repositories after 60 days without commits. The reminder job pushes a one-line heartbeat commit when the repository has been quiet for 45 days.
 - **Supabase's built-in auth e-mails** (password reset / sign-in link) only go to a few addresses per hour. Setup step 8 plugs in the same free SMTP sender to remove the limit. Logins created by you with a password work without it.
 
+## Changes on 9 Dec 2026 (your feedback)
+- Team members get one screen, **My tasks**, with only their own tasks and one button per task (Start, then Mark done). No menus, filters or other names.
+- Only the person a task is assigned to changes its status. The admin assigns, re-dates, reassigns and monitors.
+- Team members create their own login and the admin approves it under More → Team. No need to collect e-mails.
+- The Academy product tracker is switched off (your choice). Its data is kept in the database, so it can return later.
+
 ## Decisions I made (❓ = please confirm)
 
 **Hosting & security**

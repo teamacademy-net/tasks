@@ -1,6 +1,6 @@
 // CSV / Excel import and Excel export.
 import { api } from './api.js';
-import { S, domain, personName, category, initiative, canWrite, upsertLocal, linkStages } from './state.js';
+import { S, domain, personName, category, initiative, canWrite, upsertLocal, linkStages, FEATURES } from './state.js';
 import { esc, toast, download, parseCsv, toCsv, ymd, today, STATUSES, $ } from './util.js';
 import { SHARED_FIELDS, TRACKERS, trackerFields } from './trackers.js';
 import { changed } from './forms.js';
@@ -64,7 +64,7 @@ export async function exportEverything() {
   const add = (name, rows) => rows.length && X.utils.book_append_sheet(wb, X.utils.json_to_sheet(rows), name.slice(0, 31));
   add('Tasks', taskExportRows(S.tasks));
   add('Initiatives', S.initiatives.map(i => ({ Initiative: i.title, Domain: domain(i.domain_id).name, Owner: personName(i.owner_id), Status: i.status, 'Start date': i.start_date, 'Target date': i.target_date, Description: i.description })));
-  for (const [k, t] of Object.entries(TRACKERS)) add(t.label, S.products.filter(p => p.tracker === k).map(productRow));
+  if (FEATURES.academy) for (const [k, t] of Object.entries(TRACKERS)) add(t.label, S.products.filter(p => p.tracker === k).map(productRow));
   if (!wb.SheetNames.length) return toast('Nothing to export yet', 'err');
   X.writeFile(wb, `command-centre-${today()}.xlsx`);
 }
@@ -208,7 +208,7 @@ export function mapProductRows(rows, tracker) {
 // ---------------------------------------------------------------- import screen
 export function renderImport(el) {
   if (!canWrite()) { el.innerHTML = '<p class="card">Viewers cannot import.</p>'; return; }
-  const kinds = { tasks: 'Tasks', initiatives: 'Initiatives', ...Object.fromEntries(Object.entries(TRACKERS).map(([k, t]) => [k, `Academy: ${t.label}`])) };
+  const kinds = { tasks: 'Tasks', initiatives: 'Initiatives', ...(!FEATURES.academy ? {} : Object.fromEntries(Object.entries(TRACKERS).map(([k, t]) => [k, `Academy: ${t.label}`]))) };
   el.innerHTML = `
     <header class="page-head"><h1>Import & export</h1></header>
     <section class="card">

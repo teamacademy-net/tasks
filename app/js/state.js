@@ -5,12 +5,13 @@ export const S = {
   me: null,
   domains: [], categories: [], people: [],
   initiatives: [], tasks: [], products: [], templates: [],
-  productStages: [], stageTemplates: [], candidates: [],
+  productStages: [], stageTemplates: [], candidates: [], accessRequests: [],
   filters: JSON.parse(localStorage.getItem('cc_filters') || '{"domain":"","owner":"","priority":""}'),
 };
 
 export async function loadAll() {
   Object.assign(S, await api.loadAll());
+  S.accessRequests = S.me?.role === 'admin' ? await api.accessRequests().catch(() => []) : [];
   linkStages();
 }
 
@@ -32,10 +33,15 @@ export async function refreshProduct(id) {
 
 export function saveFilters() { localStorage.setItem('cc_filters', JSON.stringify(S.filters)); }
 
+// The Academy product tracker is switched off (decision 9 Dec 2026). Its data stays in the
+// database; set academy: true here (and ACADEMY=1 for the e-mail job) to bring it back.
+export const FEATURES = { academy: false };
+
 export const isAdmin = () => S.me?.role === 'admin';
 export const canWrite = () => ['admin', 'member'].includes(S.me?.role);
 export const canEditTask = t => isAdmin() || (canWrite() && (!t.id || t.owner_id === S.me.id || t.created_by === S.me.id));
 export const canEditProduct = p => isAdmin() || (canWrite() && (!p.id || p.owner_id === S.me.id || p.created_by === S.me.id));
+export const canChangeStatus = t => canWrite() && (!t.id || t.owner_id === S.me?.id);
 export const canEditStage = (p, st) => canEditProduct(p) || (canWrite() && st.assignee_id && st.assignee_id === S.me?.id);
 
 export const domain = id => S.domains.find(d => d.id === id) || { id, name: id || '—', color: '#8795A1' };

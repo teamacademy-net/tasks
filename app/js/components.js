@@ -1,5 +1,5 @@
 // Re-usable bits of HTML.
-import { S, domain, personName, category, activePeople, saveFilters, canEditTask } from './state.js';
+import { S, domain, personName, category, activePeople, saveFilters, canChangeStatus } from './state.js';
 import { esc, relDue, statusClass, PRIORITIES, isOverdue } from './util.js';
 import { productAlerts, nextMilestone, overdueStages } from './rules.js';
 import { today, fmtDate } from './util.js';
@@ -17,15 +17,15 @@ export function taskRow(t) {
   const due = relDue(t.deadline, t.status);
   const cat = category(t.category_id);
   return `<li class="task-row ${isOverdue(t) ? 'overdue' : ''} ${t.status === 'Done' ? 'done' : ''}" data-task="${t.id}" style="--dc:${esc(domain(t.domain_id).color)}">
-    <button class="check" data-done="${t.id}" aria-label="Mark done" title="Mark done">${t.status === 'Done' ? '✓' : ''}</button>
+    ${canChangeStatus(t) ? `<button class="check" data-done="${t.id}" aria-label="Mark done" title="Mark done">${t.status === 'Done' ? '✓' : ''}</button>` : `<span class="check ro ${t.status === 'Done' ? 'is-done' : ''}" aria-hidden="true">${t.status === 'Done' ? '✓' : ''}</span>`}
     <div class="grow">
       <div class="title">${esc(t.title)}</div>
       <div class="meta">${esc(personName(t.owner_id))}${cat ? ' · ' + esc(cat.name) : ''}${t.recurrence !== 'none' ? ' · ↻' : ''}</div>
     </div>
     <div class="right">
       <span class="due ${due.cls}">${esc(due.text)}</span>
-      ${t.status === 'Not started' && canEditTask(t) ? `<button class="btn small start-btn" data-start="${t.id}" title="Start working on this">▶ Start</button>` : ''}
-      <span class="pills">${prioPill(t.priority)}${t.status !== 'Not started' && t.status !== 'Done' ? statusPill(t.status) : ''}</span>
+      ${t.status === 'Not started' && canChangeStatus(t) ? `<button class="btn small start-btn" data-start="${t.id}" title="Start working on this">▶ Start</button>` : ''}
+      <span class="pills">${prioPill(t.priority)}${t.status !== 'Done' && (t.status !== 'Not started' || !canChangeStatus(t)) ? statusPill(t.status) : ''}</span>
     </div>
   </li>`;
 }

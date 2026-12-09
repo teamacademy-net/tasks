@@ -110,6 +110,8 @@ async function main() {
     select('people', '&order=name'), select('domains', '&order=sort'), select('tasks', '&limit=10000'),
     select('products', '&archived=eq.false&limit=10000'), select('product_stages', '&order=sort&limit=50000'),
   ]);
+  // Academy product tracker is off unless ACADEMY=1 (decision 9 Dec 2026).
+  if (process.env.ACADEMY !== '1') products.length = 0;
   for (const p of products) p.stages = stages.filter(s => s.product_id === p.id);
   const data = { people, domains, tasks, products };
   let failures = 0;

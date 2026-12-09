@@ -36,6 +36,7 @@
     { id: 'c2', suggested_tracker: 'certification', tracker: null, name: 'Fixture researched cert', description: 'x', category: 'Certifications', product_url: 'https://www.example.test/c2', published_price: null, source_site: 'example.test', researched_on: d(0), flags: [], review_status: 'pending' }];
   const db = { tasks, products, product_stages: productStages, stage_templates: stageTemplates, catalogue_candidates: candidates, initiatives: ini, task_templates: [{ id: 't1', name: 'Fixture template', title: 'Fixture', domain_id: 'TS', priority: 'P2', duration_days: 5, recurrence: 'none' }], people };
   const comments = []; const acts = [];
+  const accessRequests = [{ user_id: 'u9', email: 'devi.new@test.local', full_name: 'Devi', status: 'pending', created_at: new Date().toISOString() }];
   const tbl = { task: 'tasks', product: 'products', initiative: 'initiatives', template: 'task_templates', person: 'people', stage: 'product_stages', stageTemplate: 'stage_templates', candidate: 'catalogue_candidates' };
   window.CC_CONFIG = { supabaseUrl: 'mock', supabaseAnonKey: 'mock', appName: 'Command Centre' };
   window.CC_MOCK_API = {
@@ -43,7 +44,15 @@
     session: async () => (localStorage.getItem('mock_signed_in') ? { user: { id: 'u0' } } : null),
     onAuth() {}, signInPassword: async () => localStorage.setItem('mock_signed_in', '1'), signInLink: async () => {}, resetPassword: async () => {}, updatePassword: async () => {},
     signOut: async () => localStorage.removeItem('mock_signed_in'),
-    me: async () => ({ ...people[0], authEmail: people[0].email }),
+    // localStorage.mock_user: unset = admin (p0), 'p1' = a member, 'new' = a login nobody has approved yet
+    me: async () => { const u = localStorage.getItem('mock_user'); if (u === 'new') return { authEmail: 'new@test.local', role: null, signupName: 'Newbie' };
+      const p = people.find(x => x.id === (u || 'p0')); return { ...p, authEmail: p.email }; },
+    signUp: async () => { localStorage.setItem('mock_signed_in', '1'); localStorage.setItem('mock_user', 'new'); return { session: {} }; },
+    requestAccess: async () => 'pending',
+    accessRequests: async () => accessRequests,
+    async approveAccess(uid, personId, role) { const r = accessRequests.find(x => x.user_id === uid); accessRequests.splice(accessRequests.indexOf(r), 1);
+      if (personId) Object.assign(people.find(x => x.id === personId), { user_id: uid, email: r.email, role }); else people.push({ id: uid, name: r.full_name, email: r.email, role, active: true, user_id: uid }); return personId || uid; },
+    async rejectAccess(uid) { accessRequests.find(x => x.user_id === uid).status = 'rejected'; },
     loadAll: async () => ({ domains, categories: cats, stageTemplates: db.stage_templates, people: db.people, initiatives: db.initiatives, tasks: db.tasks, products: db.products.map(p => ({ ...p })), templates: db.task_templates, productStages: db.product_stages.map(s => ({ ...s })), candidates: db.catalogue_candidates.map(c => ({ ...c })) }),
     async save(kind, row) {
       const list = db[tbl[kind]];

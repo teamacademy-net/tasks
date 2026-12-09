@@ -17,11 +17,12 @@ Mobile-first web app on **GitHub Pages**, data and logins in **Supabase**, deadl
 - **Structure:** Domains → Categories → Initiatives → Tasks, one colour per domain (Team Academy violet, Team Solutions blue, RRF green).
 - **Dashboard:** overdue, due this week, blocked, Academy alerts, % done per domain, with one-tap filters by domain, owner and priority. Overdue items are on the first screen after login.
 - **Views:** list, Kanban board, month calendar, initiative timeline (Gantt) and cards.
-- **My Day:** your overdue items, today's deadlines, product actions due and work in progress (admins can switch to "Everyone").
+- **Two simple experiences:** team members see one *My tasks* screen (own tasks only, ▶ Start then ✓ Mark done, message the admin). The admin assigns and monitors (Overview, Team tasks, My tasks, More). Team members sign up themselves and the admin approves them.
+- **My Day (old):** your overdue items, today's deadlines, product actions due and work in progress (admins can switch to "Everyone").
 - **Team:** Admin / Member / Viewer roles enforced in the database (row-level security), comments on tasks, products and initiatives, and a full activity log.
 - **Recurring tasks** (weekly / monthly) and **task templates**.
 - **Import / export:** CSV or Excel import with a validation preview, and Excel export of any view or of everything.
-- **Team Academy:** 4 separate trackers (Courses, Master Programs, Certifications, Exam Simulators) with an 11-stage configurable pipeline per product (Not applicable, assignee, due date, notes, evidence), auto % complete from applicable stages, current stage, per-product progress bar, next due milestone and alerts (missed launch or next-action date, more than 14 days in one stage).
+- **Team Academy product tracker (switched off since 9 Dec 2026; set `FEATURES.academy` in app/js/state.js to bring it back):** 4 separate trackers (Courses, Master Programs, Certifications, Exam Simulators) with an 11-stage configurable pipeline per product (Not applicable, assignee, due date, notes, evidence), auto % complete from applicable stages, current stage, per-product progress bar, next due milestone and alerts (missed launch or next-action date, more than 14 days in one stage).
 - **E-mails:** reminder 3 days before, on the deadline day, missed-deadline alert, escalation after 3 days overdue, and a Sunday digest per domain.
 - Installable on the phone home screen (PWA).
 

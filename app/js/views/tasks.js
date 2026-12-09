@@ -1,5 +1,5 @@
 // Tasks: list, Kanban board and calendar.
-import { S, applyFilters, domain, personName, canEditTask, upsertLocal } from '../state.js';
+import { S, applyFilters, domain, personName, canEditTask, upsertLocal, canChangeStatus } from '../state.js';
 import { api } from '../api.js';
 import { esc, today, ymd, parseYmd, fmtDate, isOverdue, isDueThisWeek, isOpen, byDeadline, relDue, STATUSES, toast, $, $$ } from '../util.js';
 import { filterBar, bindFilterBar, taskList, prioPill } from '../components.js';
@@ -49,11 +49,11 @@ const ymdDaysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); retu
 
 function card(t) {
   const due = relDue(t.deadline, t.status);
-  return `<div class="kcard" draggable="${canEditTask(t)}" data-task="${t.id}" style="--dc:${esc(domain(t.domain_id).color)}">
+  return `<div class="kcard" draggable="${canChangeStatus(t)}" data-task="${t.id}" style="--dc:${esc(domain(t.domain_id).color)}">
     <div class="title">${esc(t.title)}</div>
     <div class="row between small"><span class="muted">${esc(personName(t.owner_id))}</span><span class="due ${due.cls}">${esc(due.text)}</span></div>
     <div class="row between small">${prioPill(t.priority)}
-      ${canEditTask(t) ? `<select class="mini" data-move="${t.id}" aria-label="Move to">${STATUSES.map(s => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select>` : ''}</div>
+      ${canChangeStatus(t) ? `<select class="mini" data-move="${t.id}" aria-label="Move to">${STATUSES.map(s => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select>` : ''}</div>
   </div>`;
 }
 
@@ -72,7 +72,7 @@ function renderBoard(el, tasks) {
   el.innerHTML = `<div class="board">${STATUSES.map(s => {
     const col = tasks.filter(t => t.status === s).sort(byDeadline);
     return `<section class="col" data-col="${s}"><h3>${s} <span class="count">${col.length}</span></h3>${col.map(card).join('') || '<p class="muted small">—</p>'}</section>`;
-  }).join('')}</div><p class="muted small">Tip: drag cards between columns on a computer, or use the drop-down on a phone. Done shows the last 14 days.</p>`;
+  }).join('')}</div><p class="muted small">Each person moves their own tasks; this board shows you where everything stands. Done shows the last 14 days.</p>`;
   $$('[data-move]', el).forEach(sel => {
     sel.addEventListener('click', e => e.stopPropagation());
     sel.addEventListener('change', () => moveTask(sel.dataset.move, sel.value));

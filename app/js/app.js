@@ -1,10 +1,11 @@
 // Entry point: sign-in, navigation and routing.
 import { api } from './api.js';
-import { S, loadAll, canWrite, isAdmin } from './state.js';
-import { esc, toast, $, closeAllSheets, isOverdue } from './util.js';
+import { S, loadAll, canWrite, isAdmin, FEATURES } from './state.js';
+import { esc, toast, $, $$, closeAllSheets, isOverdue } from './util.js';
 import { openTask, toggleDone, startTask, openInitiative, openTemplate, openPerson } from './forms.js';
 import { openProduct } from './productForm.js';
-import { renderDashboard, renderMyDay } from './views/home.js';
+import { renderDashboard } from './views/home.js';
+import { renderMyTasks } from './views/mytasks.js';
 import { renderTasks } from './views/tasks.js';
 import { renderInitiatives } from './views/initiatives.js';
 import { renderAcademy } from './views/academy.js';
@@ -15,10 +16,14 @@ const app = $('#app');
 const APP_NAME = (window.CC_CONFIG || {}).appName || 'Command Centre';
 
 const ROUTES = {
-  '': renderDashboard, myday: renderMyDay, tasks: renderTasks, initiatives: renderInitiatives, academy: renderAcademy,
+  '': renderDashboard, myday: renderMyTasks, mine: renderMyTasks, tasks: renderTasks, initiatives: renderInitiatives, academy: renderAcademy,
   more: renderMore, team: renderTeam, templates: renderTemplates, activity: renderActivity, account: renderAccount, import: renderImport,
 };
-const NAV = [['', '⌂', 'Home'], ['myday', '☀', 'My Day'], ['tasks', '☰', 'Tasks'], ['academy', '🎓', 'Academy'], ['more', '⋯', 'More']];
+const NAV = [['', '⌂', 'Overview'], ['tasks', '☰', 'Team tasks'], ['mine', '☀', 'My tasks'], ...(FEATURES.academy ? [['academy', '🎓', 'Academy']] : []), ['more', '⋯', 'More']];
+if (!FEATURES.academy) delete ROUTES.academy;
+// Team members get one simple screen (their own tasks) plus their account page.
+const isMember = () => S.me?.role === 'member';
+const MEMBER_ROUTES = { account: renderAccount };
 
 function parseHash() {
   const h = location.hash.replace(/^#\/?/, '');
@@ -27,6 +32,16 @@ function parseHash() {
 }
 
 function shell() {
+  if (isMember()) {
+    app.innerHTML = `
+    <div class="simple">
+      <header class="topbar"><div class="brand-s"><img src="icon.svg" alt=""><span>My tasks</span></div>
+        <div><a href="#/account" title="Password and account">⚙ Account</a><button data-signout>Sign out</button></div></header>
+      <main id="view" class="simple-main" tabindex="-1"></main>
+    </div>`;
+    $('[data-signout]').onclick = async () => { await api.signOut(); location.hash = ''; location.reload(); };
+    return;
+  }
   app.innerHTML = `
     <div class="layout">
       <nav class="nav" aria-label="Main">
@@ -41,8 +56,7 @@ function shell() {
 function render() {
   const { path, params } = parseHash();
   // Team members open straight on their own list; the admin opens on the overview.
-  if (render.lastPath === undefined && path === '' && S.me?.id && !isAdmin()) { location.hash = '#/myday'; return; }
-  const fn = ROUTES[path] || renderDashboard;
+  const fn = isMember() ? (MEMBER_ROUTES[path] || renderMyTasks) : (ROUTES[path] || renderDashboard);
   const view = $('#view');
   if (!view) return;
   const scroll = window.scrollY;
@@ -93,37 +107,60 @@ document.addEventListener('visibilitychange', async () => {
 });
 
 // ---------------------------------------------------------------- sign-in
-function loginScreen(msg = '') {
+function loginScreen(msg = '', mode = 'signin') {
+  const signup = mode === 'signup';
   app.innerHTML = `
     <div class="login">
       <div class="login-card">
         <img src="icon.svg" alt="" class="logo">
         <h1>${esc(APP_NAME)}</h1>
-        <p class="muted">Team Academy · Team Solutions · RRF</p>
+        <p class="muted">${signup ? 'New team member? Create your account here.' : 'Team Academy · Team Solutions · RRF'}</p>
         ${msg ? `<p class="notice">${esc(msg)}</p>` : ''}
         <form class="form" data-login>
+          ${signup ? '<label>Your name<input name="name" required autocomplete="name" placeholder="e.g. Afrin"></label>' : ''}
           <label>Email<input type="email" name="email" required autocomplete="username" inputmode="email"></label>
-          <label>Password<input type="password" name="password" autocomplete="current-password"></label>
-          <button class="btn primary block">Sign in</button>
+          <label>Password${signup ? ' (choose one, min 8 characters)' : ''}<input type="password" name="password" ${signup ? 'minlength="8" required autocomplete="new-password"' : 'autocomplete="current-password"'}></label>
+          <button class="btn primary block">${signup ? 'Create my account' : 'Sign in'}</button>
         </form>
-        <div class="row between small"><button class="link" data-magic>Email me a sign-in link</button><button class="link" data-forgot>Forgot password?</button></div>
+        ${signup ? '<p class="small"><button class="link" data-mode="signin">Already have an account? Sign in</button></p>'
+                 : '<div class="row between small"><button class="link" data-forgot>Forgot password?</button><button class="link" data-mode="signup">New here? Create my account</button></div>'}
       </div>
     </div>`;
   const f = $('[data-login]');
+  $$('[data-mode]').forEach(btn => btn.onclick = () => loginScreen('', btn.dataset.mode));
   f.addEventListener('submit', async e => {
     e.preventDefault();
-    if (!f.password.value) return toast('Enter your password, or use “Email me a sign-in link”', 'err');
-    try { await api.signInPassword(f.email.value.trim(), f.password.value); await start(); }
-    catch (err) { toast(err.message, 'err'); }
+    try {
+      if (signup) {
+        const res = await api.signUp(f.email.value.trim(), f.password.value, f.name.value.trim());
+        if (!res?.session) return loginScreen('Account created. Check your e-mail for a confirmation link, then sign in here.');
+        return start();
+      }
+      if (!f.password.value) return toast('Enter your password', 'err');
+      await api.signInPassword(f.email.value.trim(), f.password.value); await start();
+    } catch (err) { toast(err.message, 'err'); }
   });
-  $('[data-magic]').onclick = async () => {
-    if (!f.email.reportValidity()) return;
-    try { await api.signInLink(f.email.value.trim()); toast('Check your email for the sign-in link'); } catch (err) { toast(err.message, 'err'); }
-  };
-  $('[data-forgot]').onclick = async () => {
+  const forgot = $('[data-forgot]');
+  if (forgot) forgot.onclick = async () => {
     if (!f.email.reportValidity()) return;
     try { await api.resetPassword(f.email.value.trim()); toast('Password reset email sent'); } catch (err) { toast(err.message, 'err'); }
   };
+}
+
+// Signed in, but the admin hasn't approved this login yet.
+async function waitingScreen() {
+  let status = 'pending';
+  try { status = await api.requestAccess(S.me.signupName); } catch { /* not set up yet: still show the message */ }
+  if (status === 'approved') return start();
+  app.innerHTML = `<div class="login"><div class="login-card">
+    <img src="icon.svg" alt="" class="logo">
+    <h1>${status === 'rejected' ? 'Access not approved' : 'Almost in! ⏳'}</h1>
+    <p>${status === 'rejected' ? 'This account was not approved. Please contact Dinesh if this is a mistake.'
+      : `You're signed in as <b>${esc(S.me.authEmail)}</b>. Dinesh needs to approve your account once. After that, you'll see your tasks here.`}</p>
+    <div class="row gap"><button class="btn primary" data-again>Check again</button><button class="btn ghost" data-out>Sign out</button></div>
+  </div></div>`;
+  $('[data-again]').onclick = () => start();
+  $('[data-out]').onclick = async () => { await api.signOut(); location.reload(); };
 }
 
 function notConfigured() {
@@ -137,9 +174,7 @@ async function start() {
   try {
     S.me = await api.me();
     if (!S.me) return loginScreen();
-    if (!S.me.role) {
-      return loginScreen(`You're signed in as ${S.me.authEmail}, but this email is not on the team list yet. Ask the admin to add it under More → Team.`);
-    }
+    if (!S.me.role) return waitingScreen();
     await loadAll();
     lastLoad = Date.now();
     shell();

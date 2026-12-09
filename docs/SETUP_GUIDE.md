@@ -26,10 +26,9 @@ Each step has three parts: **Do this**, **You'll know it worked when**, and **If
 - [ ] Step 6: Store the keys in GitHub
 - [ ] Step 7: Switch on the website
 - [ ] Step 8: Supabase login settings
-- [ ] Step 9: Create logins for you and the team
+- [ ] Step 9: Create your own login, then let the team sign up
 - [ ] Step 10: Test the reminder e-mails
-- [ ] Step 11: Review the researched Team Academy products
-- [ ] Later: Load your pending tasks
+- [ ] Step 11: Give the team their tasks
 
 ---
 
@@ -67,7 +66,7 @@ Each step has three parts: **Do this**, **You'll know it worked when**, and **If
 
 ---
 
-## Step 3. Create the database: 4 copy-pastes (10 minutes)
+## Step 3. Create the database: 5 copy-pastes (10 minutes)
 
 You'll copy four files from GitHub and paste each into Supabase's SQL Editor. "SQL" is just the language the database understands; you don't need to read it.
 
@@ -81,8 +80,9 @@ Run these **in this order**, each in a new query:
 |---|---|---|---|
 | 1 | `supabase/01_schema.sql` | Creates all the tables and the security rules | *Success. No rows returned* |
 | 2 | `supabase/02_reference_data.sql` | Adds the 3 business areas, their categories, the 11 product stages and your 13 team members. **No tasks.** | *Success. No rows returned* |
-| 3 | `supabase/03_team_emails.sql` | Adds each person's e-mail. **Before you click Run**, replace every `name@example.com` with the person's real address. At minimum fill in **your own** (on the Dinesh line). Lines you leave as example.com are skipped. | A small table listing who has an e-mail |
-| 4 | `supabase/04_catalogue_research.sql` | Puts the 46 products found on teamacademy.net into a **review queue**. They do **not** appear in your trackers until you approve them (step 11). | *Success. No rows returned* |
+| 3 | `supabase/03_team_emails.sql` | Only **your own** e-mail is needed: replace `dinesh@example.com` with your real address, leave every other line as it is, and click Run. (Do this in Supabase only. Never type real addresses into the GitHub copy, which is public.) Your team add their own e-mails when they sign up in step 9. | A small table showing your e-mail |
+| 4 | `supabase/04_catalogue_research.sql` | Optional website research for the Academy product tracker, which is currently switched off. Harmless to run or skip. | *Success. No rows returned* |
+| 5 | `supabase/05_signup_approvals.sql` | Lets team members create their own login, which you then approve. **Already set up before 9 Dec? Run just this one file.** | *Success. No rows returned* |
 
 **If it goes wrong**
 - *Red error that mentions "already exists"*: harmless. Every file can safely be run again.
@@ -179,7 +179,8 @@ From now on the site re-publishes by itself whenever the code changes.
 In Supabase, left sidebar 📍 **Authentication**:
 
 1. 📍 **URL Configuration** → **Site URL**: `https://teamacademy-net.github.io/command-centre/` → 📍 **Save**. Under **Redirect URLs** → 📍 **Add URL** → same address → 📍 **Save URLs**.
-2. 📍 **Sign In / Providers** → **Email** stays **enabled**. Turn 📍 **Allow new users to sign up** **OFF**, so only people you add can get in → **Save**.
+2. 📍 **Sign In / Providers**: keep **Allow new users to sign up** **ON**. Then open **Email** and turn 📍 **Confirm email** **OFF** → **Save**.
+   This is safe: anyone who signs up sees nothing until **you approve them** in the app (step 9).
 3. *(Recommended)* 📍 **Emails** → **SMTP Settings** → turn on **Enable custom SMTP**, and fill in the same sender as step 5:
    - Gmail: host `smtp.gmail.com`, port `465`, username = Gmail address, password = 16-letter app password
    - Brevo: host `smtp-relay.brevo.com`, port `587`, username = Brevo login, password = SMTP key
@@ -189,28 +190,26 @@ In Supabase, left sidebar 📍 **Authentication**:
 
 ---
 
-## Step 9. Create logins for you and the team (2 minutes per person)
+## Step 9. Create your own login, then let the team sign up
 
-Start with yourself.
-
+**Your own login (once, 2 minutes)**
 1. Supabase → 📍 **Authentication** → 📍 **Users** → 📍 **Add user** → **Create new user**.
-2. **E-mail**: the same address you used in step 3. **Password**: a temporary one. Tick 📍 **Auto Confirm User** → 📍 **Create user**.
-3. Open the app link, sign in, then go to **More → My account** and change the password.
-4. For team members, send them the link and their temporary password yourself (WhatsApp or e-mail).
+2. **E-mail**: the address you put on the Dinesh line in step 3. **Password**: one you choose. Tick 📍 **Auto Confirm User** → 📍 **Create user**.
+3. Open the app and sign in. You'll see **Overview, Team tasks, My tasks, More**.
 
-**You'll know it worked when** you sign in and see *Admin* on **More → My account**, and the Home page shows the three business areas.
+**Your team (no e-mail collecting, no Supabase for you)**
+1. Send everyone the app link: `https://teamacademy-net.github.io/command-centre/`
+2. They tap **New here? Create my account**, type their name, e-mail and a password of their choice.
+3. They see "Almost in! Dinesh needs to approve your account".
+4. You open **More → Team**. Under **🙋 Waiting for approval** you'll see their name. Pick who they are from the list (or "A new team member") and the role (normally **Member**) → 📍 **Approve**.
+5. They tap **Check again** and they're in.
 
-**If it goes wrong**: *"This email is not on the team list"* means the login e-mail and the team e-mail don't match. Fix it under **More → Team** (or rerun step 3), then sign in again.
+**What each person sees**
+- **Team member**: one screen, **My tasks**, with only their own tasks. Each task has one big button: **▶ Start**, then **✓ Mark done**. Tapping a task shows your notes and a box to send you a message. Nothing else to learn.
+- **You (Admin)**: **Overview** (the big picture), **Team tasks** (assign and watch everyone's work), **My tasks** (your own), **More** (team, import, templates). Each person updates their own task status; you assign, change deadlines, reassign and read their messages.
+- **Viewer** (optional role): sees everything, can't change anything.
 
-**Add the app to your phone's home screen**
-- iPhone: open the link in **Safari** → 📍 Share button → **Add to Home Screen**.
-- Android: open in **Chrome** → 📍 **⋮** → **Add to Home screen** (or **Install app**).
-
-**Roles** (change under **More → Team**)
-- **Admin**: sees and edits everything (you).
-- **Member**: sees and updates only the tasks and products they own or created, plus product stages assigned to them.
-- **Viewer**: sees everything, can't change anything.
-- Mullai and John Val can own tasks without ever logging in. They still get reminder e-mails if they have an address.
+**Add the app to the phone's home screen**: iPhone: Safari → Share → **Add to Home Screen**. Android: Chrome → ⋮ → **Add to Home screen**.
 
 ---
 
@@ -229,43 +228,20 @@ It then runs by itself: **daily at 07:00 Qatar time** (reminders and escalations
 | On the deadline day | Owner + admin |
 | Day after a missed deadline | Owner + admin, and it turns red in the app |
 | Overdue more than 3 days | Admin (daily escalation summary) |
-| Product stage due in 3 days / today | The person assigned to that stage |
-| Product stage overdue | Stage assignee + product owner + admin |
-| Product misses target launch date or next action, or sits in one stage over 14 days | Product owner + admin |
-| Sunday 08:00 | Admin: weekly digest per business area plus Academy progress |
+| Sunday 08:00 | Admin: weekly digest per business area |
 
 ---
 
-## Step 11. Review the researched Team Academy products (20 to 30 minutes, any time)
+## Step 11. Give the team their tasks
 
-Claude read teamacademy.net on 8 Dec 2026 and found **27 courses, 12 master programs and 7 certifications**. They're waiting in a review queue; **nothing is in your trackers yet**.
+**One at a time:** tap the **＋** button → title, owner, deadline, priority, any notes for them → **Create task**. It appears instantly on their **My tasks** screen.
 
-1. App → 📍 **Academy** → 📍 **🔎 Review research** tab (only admins see it). The number on the tab is how many are waiting.
-2. Each card shows what the website says: name, category, price as published, duration, modules, description and the page link. Empty boxes mean the website didn't publish that detail. Claude has **not** guessed any of them.
-3. Look out for the yellow **⚑ flags**: products listed in several website sections, possible duplicates, prices shown in different currencies, or pages that name an exam (you may want those under Certifications).
-4. For each card:
-   - fix anything wrong → 📍 **Save edits**
-   - change **Tracker** if it belongs elsewhere (e.g. Course → Certification)
-   - 📍 **Approve → add to tracker** creates the product with the 11 standard stages
-   - 📍 **Reject** if you don't want to track it (you can bring it back later with **Back to pending**)
-5. Happy with a whole group? 📍 **Approve all pending** at the top of that group.
+**Many at once (Excel):**
+1. **More → Import & export** → Import **Tasks** → 📍 **⇩ Blank template** (or start from a file Claude made for you).
+2. One row per task: **Domain** (`Team Academy`, `Team Solutions` or `RRF`), **Task**, **Owner** (their name exactly as on **More → Team**), **Deadline** (e.g. `31/01/2027`), **Priority** (`P1`, `P2`, `P3`). Optional: **Notes**, **Repeats** (`Weekly`/`Monthly`).
+3. Upload. The preview flags any problem row before anything is saved → 📍 **Import**.
 
-**Good to know**
-- Approving **never** changes or deletes a product you already have. If a product with the same web address already exists, approval just links to it.
-- When the website is re-checked in future, new finds join the queue and existing products are left alone.
-- **Exam Simulators** starts empty: the website doesn't sell any publicly (Exam Labs sits behind the TalentLMS login). Add them yourself with the **+** button.
-- To change the 11 standard stages for **new** products: **Academy → ⚙ Stages**. To change one product's stages: open the product → **Pipeline**.
-
----
-
-## Later: Load your pending tasks
-
-When you're ready:
-1. App → **More → Import & export** → Import **Tasks** → 📍 **⇩ Blank template**.
-2. Fill one row per task: **Domain** (`Team Academy`, `Team Solutions` or `RRF`), **Category**, **Task**, **Owner** (name exactly as on **More → Team**), **Deadline** (e.g. `31/01/2027`), **Priority** (`P1`, `P2`, `P3`). Other columns are optional.
-3. Upload it. The preview flags any row with a problem before anything is saved → 📍 **Import**.
-
-Or just send the list in this thread and Claude will turn it into the file.
+You can mix both, any time. To change a task later, tap it in **Team tasks**.
 
 ---
 
@@ -274,8 +250,8 @@ Or just send the list in this thread and Claude will turn it into the file.
 | Problem | Fix |
 |---|---|
 | Site says *Almost there, not connected* | `SUPABASE_URL` or `SUPABASE_ANON_KEY` missing or misspelt → fix → re-run **Deploy site**. |
-| *"This email is not on the team list"* | The login e-mail doesn't match **More → Team**. Fix the e-mail; sign in again. |
-| A member sees no tasks | Correct: members only see what they own or created. |
+| Someone is stuck on "Almost in!" | Approve them under **More → Team → Waiting for approval**, then they tap **Check again**. |
+| A member sees no tasks | Nothing is assigned to them yet, or they were linked to the wrong name when approved. Check **Team tasks** with the owner filter. |
 | Reminder run shows red ❌ | Open the run log. *Missing secret* → add it. *Invalid login* → wrong app password or SMTP key. |
 | No reminders after a long break | GitHub pauses schedules after 60 days of no changes. The job makes a tiny automatic update to prevent this. If it happens: **Actions → Reminders & digest → Enable workflow**. |
 | Supabase project paused | Free projects pause after about a week of no use; the daily job counts as use. If paused: Supabase dashboard → **Restore project**. |

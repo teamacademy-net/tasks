@@ -1,8 +1,10 @@
 // More menu, team, templates, activity log, account.
 import { api } from '../api.js';
 import { S, isAdmin, personName, domain, category } from '../state.js';
-import { esc, fmtDateTime, toast, $ } from '../util.js';
+import { esc, fmtDateTime, toast, $, $$ } from '../util.js';
 import { domainDot } from '../components.js';
+
+const pendingCount = () => (S.accessRequests || []).filter(r => r.status === 'pending').length;
 
 export function renderMore(el) {
   el.innerHTML = `
@@ -12,7 +14,7 @@ export function renderMore(el) {
       <a href="#/activity">🕘 Activity log</a>
       <a href="#/import">⇅ Import & export (CSV / Excel)</a>
       <a href="#/templates">📋 Task templates</a>
-      <a href="#/team">👥 Team & roles</a>
+      <a href="#/team">👥 Team & roles${pendingCount() ? ` <b class="badge-inline">${pendingCount()} waiting</b>` : ''}</a>
       <a href="#/account">🔑 My account & password</a>
       <button data-signout>↩ Sign out</button>
     </nav>
@@ -20,15 +22,44 @@ export function renderMore(el) {
   $('[data-signout]', el).onclick = async () => { await api.signOut(); location.hash = '#/'; location.reload(); };
 }
 
-export function renderTeam(el) {
+export function renderTeam(el, rerender) {
   const counts = id => S.tasks.filter(t => t.owner_id === id && t.status !== 'Done').length;
+  const reqs = isAdmin() ? (S.accessRequests || []).filter(r => r.status === 'pending') : [];
+  const free = S.people.filter(p => !p.user_id && p.active);
   el.innerHTML = `
     <header class="page-head"><h1>Team</h1>${isAdmin() ? '<button class="btn primary small" data-new-person>+ Person</button>' : ''}</header>
+    ${isAdmin() ? `<section class="card"><h2>🙋 Waiting for approval <span class="count">${reqs.length}</span></h2>
+      ${reqs.length ? reqs.map(r => `<div class="approve-row" data-req="${esc(r.user_id)}">
+        <div><b>${esc(r.full_name || '(no name given)')}</b> <span class="small muted">${esc(r.email)} · asked ${esc(fmtDateTime(r.created_at))}</span></div>
+        <div class="grid2">
+          <label>This is<select data-who>${(() => { const first = (r.full_name || '').toLowerCase().split(' ')[0]; const m = free.find(p => p.name.toLowerCase().split(' ')[0] === first);
+            return `<option value="" ${m ? '' : 'selected'}>➕ A new team member</option>` + free.map(p => `<option value="${esc(p.id)}" ${m?.id === p.id ? 'selected' : ''}>${esc(p.name)} (already on the list)</option>`).join(''); })()}</select></label>
+          <label>Role<select data-role><option value="member" selected>Member – sees only own tasks</option><option value="viewer">Viewer – sees all, read-only</option><option value="admin">Admin – full control</option></select></label>
+        </div>
+        <div class="row gap end"><button class="btn danger ghost small" data-reject>Reject</button><button class="btn primary small" data-approve>Approve</button></div>
+      </div>`).join('') : `<p class="small muted">Nobody is waiting. Send your team the app link. They tap <b>Create my account</b>, and they appear here for you to approve.</p>`}
+    </section>` : ''}
     <ul class="plain people">${S.people.map(p => `<li class="${isAdmin() ? 'clickable' : ''}" ${isAdmin() ? `data-person="${p.id}"` : ''}>
       <div class="row between"><b>${esc(p.name)}${p.is_external ? ' <small class="muted">external</small>' : ''}${p.active ? '' : ' <small class="red">inactive</small>'}</b>
       <span class="pill role-${esc(p.role)}">${esc(p.role)}</span></div>
       <div class="small muted">${esc(p.email || 'no email yet')} · ${counts(p.id)} open task(s) · ${p.user_id ? 'has logged in' : 'not logged in yet'}</div></li>`).join('')}</ul>
-    ${isAdmin() ? `<p class="small muted">Roles: <b>Admin</b> sees and edits everything · <b>Member</b> sees and edits only tasks they own or created · <b>Viewer</b> sees everything, read-only.</p>` : ''}`;
+    ${isAdmin() ? `<p class="small muted">Roles: <b>Admin</b> assigns and monitors everything · <b>Member</b> sees only their own tasks · <b>Viewer</b> sees everything, read-only.</p>` : ''}`;
+  $$('[data-req]', el).forEach(row => {
+    const uid = row.dataset.req;
+    $('[data-approve]', row).onclick = async () => {
+      const who = $('[data-who]', row).value, role = $('[data-role]', row).value;
+      try {
+        await api.approveAccess(uid, who || null, role);
+        S.accessRequests = S.accessRequests.filter(r => r.user_id !== uid);
+        S.people = await api.refetch('person');
+        toast('Approved – they can use the app now'); rerender();
+      } catch (err) { toast(err.message, 'err'); }
+    };
+    $('[data-reject]', row).onclick = async () => {
+      try { await api.rejectAccess(uid); S.accessRequests = S.accessRequests.filter(r => r.user_id !== uid); toast('Rejected'); rerender(); }
+      catch (err) { toast(err.message, 'err'); }
+    };
+  });
 }
 
 export function renderTemplates(el) {
@@ -54,7 +85,7 @@ export async function renderActivity(el) {
 }
 
 export function renderAccount(el) {
-  el.innerHTML = `<header class="page-head"><h1>My account</h1></header>
+  el.innerHTML = `<header class="page-head"><h1>My account</h1>${S.me?.role === 'member' ? '<a class="btn ghost small" href="#/">← My tasks</a>' : ''}</header>
     <section class="card"><p><b>${esc(S.me?.name || '')}</b><br><span class="muted">${esc(S.me?.authEmail || '')} · ${esc(S.me?.role || '')}</span></p></section>
     <section class="card"><h2>Set a new password</h2>
       <form class="form" data-pw><label>New password (min 8 characters)<input type="password" name="pw" minlength="8" required autocomplete="new-password"></label>

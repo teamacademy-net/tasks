@@ -13,6 +13,7 @@ function client() {
   }
   return sb;
 }
+let S_name = '';
 const ok = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
 
 const TABLES = { task: 'tasks', product: 'products', initiative: 'initiatives', template: 'task_templates', person: 'people',
@@ -31,6 +32,15 @@ const realApi = {
   async resetPassword(email) {
     return ok(await client().auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname + '#/account' }));
   },
+  async signUp(email, password, fullName) {
+    return ok(await client().auth.signUp({ email, password, options: { data: { full_name: fullName }, emailRedirectTo: location.origin + location.pathname } }));
+  },
+  async requestAccess(name) { return ok(await client().rpc('request_access', { p_name: name || null })); },
+  async approveAccess(userId, personId, role, name) {
+    return ok(await client().rpc('approve_access', { p_user: userId, p_person: personId || null, p_role: role, p_name: name || null }));
+  },
+  async rejectAccess(userId) { return ok(await client().rpc('reject_access', { p_user: userId })); },
+  async accessRequests() { return ok(await client().from('access_requests').select('*').order('created_at')); },
   async updatePassword(password) { return ok(await client().auth.updateUser({ password })); },
   async signOut() { await client().auth.signOut(); },
 
@@ -40,8 +50,9 @@ const realApi = {
     await c.rpc('claim_person');
     const { data: { user } } = await c.auth.getUser();
     if (!user) return null;
+    S_name = user.user_metadata?.full_name || '';
     const rows = ok(await c.from('people').select('*').eq('user_id', user.id).limit(1));
-    return rows[0] ? { ...rows[0], authEmail: user.email } : { authEmail: user.email, role: null };
+    return rows[0] ? { ...rows[0], authEmail: user.email } : { authEmail: user.email, role: null, signupName: S_name };
   },
 
   // ---------- bulk load ----------
