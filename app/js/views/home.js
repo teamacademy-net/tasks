@@ -77,6 +77,7 @@ export function renderMyDay(el, rerender, params) {
   const overdue = mine.filter(isOverdue).sort(byDeadline);
   const todayList = mine.filter(isDueToday).sort(byDeadline);
   const doing = mine.filter(t => isOpen(t) && t.status === 'In progress' && t.deadline > today()).sort(byDeadline);
+  const todo = mine.filter(t => isOpen(t) && t.status !== 'In progress' && t.deadline > today()).sort(byDeadline);
   const doneToday = mine.filter(t => t.status === 'Done' && (t.completed_at || '').slice(0, 10) === today());
   const myStages = S.products.filter(p => !p.archived).flatMap(p => (p.stages || [])
     .filter(st => !['Done', 'Not applicable'].includes(st.status) && st.due_date && st.due_date <= today() && (everyone || st.assignee_id === S.me?.id || (!st.assignee_id && p.owner_id === S.me?.id)))
@@ -90,7 +91,8 @@ export function renderMyDay(el, rerender, params) {
     <section class="card"><h2>📅 Due today <span class="count">${todayList.length}</span></h2>${taskList(todayList, 'Nothing due today.')}</section>
     ${myStages.length ? `<section class="card"><h2>🎓 Product stages due <span class="count">${myStages.length}</span></h2><ul class="plain">${myStages.map(({ p, st }) =>
       `<li class="clickable" data-product="${p.id}"><b>${esc(st.name)}</b> <span class="small muted">${esc(p.name)}</span> <span class="small ${st.due_date < today() ? 'red' : 'amber'}">· ${st.due_date < today() ? 'overdue since' : 'due'} ${esc(fmtDate(st.due_date))}</span></li>`).join('')}</ul></section>` : ''}
-    <section class="card"><h2>In progress <span class="count">${doing.length}</span></h2>${taskList(doing, 'Nothing else in progress.')}</section>
+    <section class="card"><h2>▶ In progress <span class="count">${doing.length}</span></h2>${taskList(doing, 'Nothing else in progress.')}</section>
+    <section class="card"><h2>📥 To do – assigned to ${everyone ? 'the team' : 'me'} <span class="count">${todo.length}</span></h2><p class="small muted">Tap <b>▶ Start</b> when you begin a task, and the circle when it's done.</p>${taskList(todo, 'Nothing waiting. 🎉')}</section>
     ${doneToday.length ? `<section class="card"><h2>✓ Done today <span class="count">${doneToday.length}</span></h2>${taskList(doneToday)}</section>` : ''}
   `;
 }

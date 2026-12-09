@@ -175,6 +175,15 @@ export async function toggleDone(id) {
   } catch (err) { toast(err.message, 'err'); }
 }
 
+export async function startTask(id) {
+  const t = S.tasks.find(x => x.id === id); if (!t) return;
+  if (!canEditTask(t)) return toast('You can only update your own tasks', 'err');
+  try {
+    const saved = await api.save('task', { id, status: 'In progress', start_date: t.start_date || today() });
+    upsertLocal('tasks', saved); toast('Started – moved to In progress'); changed();
+  } catch (err) { toast(err.message, 'err'); }
+}
+
 // ---------------------------------------------------------------- initiative sheet
 export function openInitiative(id) {
   const existing = id ? S.initiatives.find(i => i.id === id) : null;

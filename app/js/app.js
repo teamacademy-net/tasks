@@ -1,8 +1,8 @@
 // Entry point: sign-in, navigation and routing.
 import { api } from './api.js';
-import { S, loadAll, canWrite } from './state.js';
+import { S, loadAll, canWrite, isAdmin } from './state.js';
 import { esc, toast, $, closeAllSheets, isOverdue } from './util.js';
-import { openTask, toggleDone, openInitiative, openTemplate, openPerson } from './forms.js';
+import { openTask, toggleDone, startTask, openInitiative, openTemplate, openPerson } from './forms.js';
 import { openProduct } from './productForm.js';
 import { renderDashboard, renderMyDay } from './views/home.js';
 import { renderTasks } from './views/tasks.js';
@@ -40,6 +40,8 @@ function shell() {
 
 function render() {
   const { path, params } = parseHash();
+  // Team members open straight on their own list; the admin opens on the overview.
+  if (render.lastPath === undefined && path === '' && S.me?.id && !isAdmin()) { location.hash = '#/myday'; return; }
   const fn = ROUTES[path] || renderDashboard;
   const view = $('#view');
   if (!view) return;
@@ -60,6 +62,8 @@ document.addEventListener('click', e => {
   const t = e.target;
   const done = t.closest('[data-done]');
   if (done) { e.stopPropagation(); return toggleDone(done.dataset.done); }
+  const start = t.closest('[data-start]');
+  if (start) { e.stopPropagation(); return startTask(start.dataset.start); }
   if (t.closest('select, input, textarea, a[href], label')) return;
   const map = [
     ['[data-task]', el => openTask(el.dataset.task)],

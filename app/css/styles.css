@@ -268,3 +268,6 @@ details summary { cursor: pointer; font-weight: 600; color: var(--navy); padding
 .stages > li, .grid3 > *, .grid2 > *, .cards > * { min-width: 0; }
 .stage-row select, .stage-row input { min-width: 0; max-width: 100%; }
 .stage-row, .stages, .cand { grid-template-columns: minmax(0, 1fr); }
+
+/* ▶ Start button on not-started tasks */
+.start-btn { padding: 4px 10px; font-size: 12px; border-radius: 999px; background: var(--teal); color: #fff; border: 0; white-space: nowrap; }

@@ -1,5 +1,5 @@
 // Re-usable bits of HTML.
-import { S, domain, personName, category, activePeople, saveFilters } from './state.js';
+import { S, domain, personName, category, activePeople, saveFilters, canEditTask } from './state.js';
 import { esc, relDue, statusClass, PRIORITIES, isOverdue } from './util.js';
 import { productAlerts, nextMilestone, overdueStages } from './rules.js';
 import { today, fmtDate } from './util.js';
@@ -24,6 +24,7 @@ export function taskRow(t) {
     </div>
     <div class="right">
       <span class="due ${due.cls}">${esc(due.text)}</span>
+      ${t.status === 'Not started' && canEditTask(t) ? `<button class="btn small start-btn" data-start="${t.id}" title="Start working on this">▶ Start</button>` : ''}
       <span class="pills">${prioPill(t.priority)}${t.status !== 'Not started' && t.status !== 'Done' ? statusPill(t.status) : ''}</span>
     </div>
   </li>`;
