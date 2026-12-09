@@ -8,13 +8,9 @@ const pendingCount = () => (S.accessRequests || []).filter(r => r.status === 'pe
 
 export function renderMore(el) {
   el.innerHTML = `
-    <header class="page-head"><h1>More</h1></header>
-    <nav class="menu">
-      <a href="#/initiatives">🎯 Initiatives & timeline</a>
-      <a href="#/activity">🕘 Activity log</a>
-      <a href="#/import">⇅ Import & export (CSV / Excel)</a>
-      <a href="#/templates">📋 Task templates</a>
-      <a href="#/team">👥 Team & roles${pendingCount() ? ` <b class="badge-inline">${pendingCount()} waiting</b>` : ''}</a>
+    <header class="page-head"><div><h1>More</h1></div></header>
+    <nav class="menu panel">
+      ${isAdmin() ? '<a href="#/import">⇅ Import tasks from Excel / export everything</a>' : ''}
       <a href="#/account">🔑 My account & password</a>
       <button data-signout>↩ Sign out</button>
     </nav>
@@ -85,7 +81,7 @@ export async function renderActivity(el) {
 }
 
 export function renderAccount(el) {
-  el.innerHTML = `<header class="page-head"><h1>My account</h1>${S.me?.role === 'member' ? '<a class="btn ghost small" href="#/">← My tasks</a>' : ''}</header>
+  el.innerHTML = `<header class="page-head"><h1>My account</h1>${S.me?.role === 'member' ? '<a class="btn ghost small" href="#/">← Back</a>' : ''}</header>
     <section class="card"><p><b>${esc(S.me?.name || '')}</b><br><span class="muted">${esc(S.me?.authEmail || '')} · ${esc(S.me?.role || '')}</span></p></section>
     <section class="card"><h2>Set a new password</h2>
       <form class="form" data-pw><label>New password (min 8 characters)<input type="password" name="pw" minlength="8" required autocomplete="new-password"></label>

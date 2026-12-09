@@ -17,7 +17,8 @@ let S_name = '';
 const ok = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
 
 const TABLES = { task: 'tasks', product: 'products', initiative: 'initiatives', template: 'task_templates', person: 'people',
-  stage: 'product_stages', stageTemplate: 'stage_templates', candidate: 'catalogue_candidates' };
+  stage: 'product_stages', stageTemplate: 'stage_templates', candidate: 'catalogue_candidates',
+  dailyItem: 'daily_items', check: 'daily_checks' };
 
 const realApi = {
   configured: () => Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey),
@@ -64,8 +65,25 @@ const realApi = {
       q('initiatives'), q('tasks', 'deadline'), q('products'), q('task_templates', 'name'),
       c.from('product_stages').select('*').order('sort').limit(50000), q('catalogue_candidates', 'name'),
     ].map(p => p.then(ok)));
-    return { domains, categories, stageTemplates, people, initiatives, tasks, products, templates, productStages, candidates };
+    const since = new Date(Date.now() - 62 * 864e5).toISOString().slice(0, 10);
+    const [dailyItems, dailyChecks, leaveDays] = await Promise.all([
+      c.from('daily_items').select('*').order('sort').limit(5000),
+      c.from('daily_checks').select('*').gte('day', since).limit(50000),
+      c.from('leave_days').select('*').gte('day', since).limit(5000),
+    ].map(p => p.then(r => (r.error ? [] : r.data))));   // [] until 06_daily_and_onetime.sql has been run
+    return { domains, categories, stageTemplates, people, initiatives, tasks, products, templates, productStages, candidates, dailyItems, dailyChecks, leaveDays };
   },
+  async addLeave(personId, day) { return ok(await client().from('leave_days').insert({ person_id: personId, day }).select().single()); },
+  async removeLeave(personId, day) { ok(await client().from('leave_days').delete().eq('person_id', personId).eq('day', day)); },
+
+  // ---------- proof files (private storage bucket "proof", folder = person id) ----------
+  async uploadProof(personId, file) {
+    const safe = file.name.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(-80);
+    const path = `${personId}/${Date.now()}-${safe}`;
+    ok(await client().storage.from('proof').upload(path, file, { contentType: file.type || undefined, upsert: false }));
+    return { label: file.name, path };
+  },
+  async proofUrl(path) { return ok(await client().storage.from('proof').createSignedUrl(path, 600)).signedUrl; },
 
   // ---------- generic save / delete ----------
   async save(kind, row) {

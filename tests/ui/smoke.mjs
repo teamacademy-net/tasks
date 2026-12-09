@@ -18,82 +18,99 @@ const base = `http://localhost:${srv.address().port}`;
 const shots = path.resolve('tests/ui/shots'); fs.mkdirSync(shots, { recursive: true });
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const errors = [];
-async function run(viewport, tag) {
-  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
+const watch = (page, tag) => {
   page.on('console', m => { if (m.type() === 'error' && !/sheetjs|ERR_|Failed to load resource/i.test(m.text())) errors.push(`${tag}: ${m.text()}`); });
   page.on('pageerror', e => { console.log('PAGEERR', tag, e.message); errors.push(`${tag}: ${e.message}`); });
-  await page.goto(base + '/');
-  await page.fill('input[name=email]', 'dinesh@test.local'); await page.fill('input[name=password]', 'x');
-  await page.click('button.primary'); await page.waitForSelector('.kpis');
-  if (await page.$('[data-nav=academy]')) errors.push(tag + ': Academy is still in the menu');
-  const routes = ['', 'mine', 'tasks?show=overdue', 'tasks?view=board', 'tasks?view=calendar', 'initiatives', 'initiatives?view=cards', 'more', 'team', 'templates', 'activity', 'import', 'account'];
-  for (const r of routes) {
-    await page.goto(`${base}/#/${r}`); await page.waitForTimeout(250);
-    await page.screenshot({ path: `${shots}/${tag}-${r.replace(/[^a-z0-9]+/gi, '_') || 'home'}.png`, fullPage: tag === 'phone' });
+};
+const shot = (page, name, full) => page.screenshot({ path: `${shots}/${name}.png`, fullPage: !!full });
+async function login(page, user) {
+  await page.goto(base + '/'); await page.evaluate(u => { localStorage.clear(); if (u) localStorage.setItem('mock_user', u); }, user);
+  await page.reload(); await page.fill('input[name=email]', 'x@test.local'); await page.fill('input[name=password]', 'x'); await page.click('button.primary');
+}
+
+// ---------------------------------------------------------------- admin
+async function runAdmin(viewport, tag) {
+  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 }); watch(page, tag);
+  await login(page, null); await page.waitForSelector('.people-grid');
+  for (const r of ['', 'tasks', 'tasks?show=done', 'tasks?show=late', 'history', 'team', 'mine', 'more', 'import', 'account']) {
+    await page.goto(`${base}/#/${r}`); await page.waitForTimeout(250); await shot(page, `${tag}-${r.replace(/[^a-z0-9]+/gi, '_') || 'today'}`, tag === 'phone');
   }
-  // interactions: open overdue task (2 taps from home), save it; create task; open product; mark done
-  await page.goto(`${base}/#/`); await page.waitForSelector('.kpi.red');
-  await page.click('.kpi.red'); await page.waitForSelector('.task-row');
-  await page.click('.task-row .title'); await page.waitForSelector('.sheet form'); await page.waitForTimeout(400);
-  await page.screenshot({ path: `${shots}/${tag}-task-sheet.png` });
-  await page.fill('.sheet input[name=title]', 'Fixture task 1 edited'); await page.click('.sheet button.primary'); await page.waitForTimeout(200);
-  if (!(await page.textContent('#view')).includes('Fixture task 1 edited')) errors.push(tag + ': edit did not show');
-  await page.click('.fab'); await page.waitForSelector('.sheet form');
-  await page.fill('.sheet input[name=title]', 'Brand new fixture'); await page.click('.sheet button.primary'); await page.waitForTimeout(200);
-  await page.goto(`${base}/#/tasks?show=all&view=list`); await page.waitForTimeout(200);
-  if (!(await page.textContent('#view')).includes('Brand new fixture')) errors.push(tag + ': create did not show');
-  await page.click('.task-row:has-text("Brand new fixture") .check'); await page.waitForTimeout(200);
-  await page.goto(`${base}/#/initiatives`); await page.click('.g-row', { position: { x: 5, y: 5 } }); await page.waitForSelector('.sheet form'); await page.waitForTimeout(400);
-  await page.screenshot({ path: `${shots}/${tag}-initiative-sheet.png` });
-  // import a CSV with one good and one bad row
+  // assign a task to Devi
+  await page.goto(`${base}/#/`); await page.click('[data-assign]'); await page.waitForSelector('.sheet form');
+  await page.fill('.sheet input[name=title]', 'Fixture assigned task'); await page.selectOption('.sheet select[name=owner_id]', 'p1');
+  await page.check('.sheet input[name=remind_weekly]'); await shot(page, `${tag}-assign`); await page.click('.sheet button.primary'); await page.waitForTimeout(200);
+  await page.goto(`${base}/#/tasks?who=p1`); await page.waitForTimeout(200);
+  if (!(await page.textContent('#view')).includes('Fixture assigned task')) errors.push(tag + ': assigned task missing');
+  await shot(page, `${tag}-tasks-person`, tag === 'phone');
+  // open a done task with proof
+  await page.goto(`${base}/#/tasks?show=done`); await page.click('tr[data-open]'); await page.waitForSelector('.detail'); await shot(page, `${tag}-task-detail`);
+  if (await page.$('.detail [data-done]')) errors.push(tag + ": admin can complete someone else's task");
+  await page.click('.sheet [data-close]');
+  // team setup: add a daily item for Seema, change working days
+  await page.goto(`${base}/#/team`); await page.click('tr[data-setup="p2"]'); await page.waitForSelector('[data-add-item]');
+  await page.fill('[data-add-item] input', 'Fixture daily item'); await page.click('[data-add-item] button'); await page.waitForTimeout(200);
+  if (!(await page.$$eval('[data-items] input', xs => xs.map(x => x.value))).includes('Fixture daily item')) errors.push(tag + ': daily item not added');
+  await shot(page, `${tag}-person-setup`);
+  await page.click('.sheet [data-close]');
+  // approvals
+  await page.waitForSelector('[data-req]'); await page.click('[data-req] [data-approve]'); await page.waitForTimeout(300);
+  if (await page.$('[data-req]')) errors.push(tag + ': approval did not clear');
+  // import
   await page.goto(`${base}/#/import`);
-  const csv = 'Domain,Category,Task,Owner,Deadline,Priority\nTeam Solutions,Power BI,Imported fixture,Devi,31/01/2027,High\nNowhere,,Bad row,Ghost,soon,P1\n';
+  const csv = 'Task,Owner,Deadline,Business,Remind weekly\nImported fixture,Devi,31/01/2027,Team Solutions,yes\nNo deadline fixture,Seema,,,\nBad row,Ghost,soon,,\n';
   await page.setInputFiles('[data-file]', { name: 't.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
-  await page.waitForSelector('[data-do-import]');
-  await page.screenshot({ path: `${shots}/${tag}-import-preview.png`, fullPage: true });
+  await page.waitForSelector('[data-do-import]'); await shot(page, `${tag}-import-preview`, true);
   await page.click('[data-do-import]'); await page.waitForTimeout(200);
-  await page.goto(`${base}/#/tasks?show=all&view=list&q=Imported`); await page.waitForTimeout(200);
-  if (!(await page.textContent('#view')).includes('Imported fixture')) errors.push(tag + ': import did not show');
-  // admin approves a self sign-up
-  await page.goto(`${base}/#/team`); await page.waitForSelector('[data-req]');
-  await page.screenshot({ path: `${shots}/${tag}-team-approvals.png`, fullPage: tag === 'phone' });
-  await page.click('[data-req] [data-approve]'); await page.waitForTimeout(300);
-  if (await page.$('[data-req]')) errors.push(tag + ': approval did not clear the request');
-  // admin cannot tick someone else's task
-  await page.goto(`${base}/#/tasks?show=all&view=list&q=Fixture task 1`); await page.waitForTimeout(200);
-  if (await page.$('.task-row [data-done]')) errors.push(tag + ': admin can tick a task owned by someone else');
+  await page.goto(`${base}/#/tasks?q=fixture`); await page.waitForTimeout(200);
+  const t = await page.textContent('#view');
+  if (!t.includes('Imported fixture') || !t.includes('No deadline fixture')) errors.push(tag + ': import did not show');
   await page.close();
 }
 
-// A team member: one simple screen, own tasks only, no navigation.
+// ---------------------------------------------------------------- team member
 async function runMember(viewport, tag) {
-  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
-  page.on('pageerror', e => errors.push(`${tag}-member: ${e.message}`));
-  await page.goto(base + '/'); await page.evaluate(() => { localStorage.clear(); localStorage.setItem('mock_user', 'p1'); });
-  await page.reload();
-  await page.fill('input[name=email]', 'devi@test.local'); await page.fill('input[name=password]', 'x');
-  await page.click('button.primary'); await page.waitForSelector('.my-sec');
-  await page.screenshot({ path: `${shots}/${tag}-member-mytasks.png`, fullPage: tag === 'phone' });
+  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 }); watch(page, tag + '-member');
+  await login(page, 'p1'); await page.waitForSelector('.checklist');
+  await shot(page, `${tag}-member-day`, tag === 'phone');
   const txt = await page.textContent('#view');
-  if (await page.$('.nav')) errors.push(tag + ': member sees the admin navigation');
-  if (txt.includes('Fixture task 3') || txt.includes('Fixture task 5')) errors.push(tag + ": member sees other people's tasks");
-  await page.goto(`${base}/#/academy`); await page.waitForTimeout(200);
-  if (await page.$('.my-sec') === null) errors.push(tag + ': member could open another section');
-  await page.click('.my-main'); await page.waitForSelector('.my-detail');
-  await page.screenshot({ path: `${shots}/${tag}-member-task.png` });
-  await page.click('.my-detail [data-act]'); await page.waitForTimeout(300);
-  // brand-new login waiting for approval
+  if (await page.$('.nav')) errors.push(tag + ': member sees admin navigation');
+  if (txt.includes('Copilot counselling') || txt.includes('Fixture task 3')) errors.push(tag + ": member sees other people's work");
+  // tick a daily item, add note
+  const before = await page.$$eval('.checklist li.ticked', x => x.length);
+  await page.click('.checklist li:not(.ticked) [data-tick]'); await page.waitForTimeout(200);
+  if ((await page.$$eval('.checklist li.ticked', x => x.length)) !== before + 1) errors.push(tag + ': tick did not register');
+  // mark a one-time task done with a note + link
+  await page.click('.tlist [data-done]'); await page.waitForSelector('.sheet textarea[name=note]');
+  await page.fill('.sheet textarea[name=note]', 'Fixture note'); await page.fill('.sheet input[name=url]', 'https://example.test/proof');
+  await shot(page, `${tag}-member-done-sheet`); await page.click('.sheet button.primary'); await page.waitForTimeout(300);
+  // add own task
+  await page.click('[data-add]'); await page.waitForSelector('.sheet form');
+  if (await page.$('.sheet select[name=owner_id]')) errors.push(tag + ': member can assign to others');
+  await page.fill('.sheet input[name=title]', 'Self-added fixture'); await page.click('.sheet button.primary'); await page.waitForTimeout(200);
+  if (!(await page.textContent('#view')).includes('Self-added fixture')) errors.push(tag + ': self task missing');
+  // open detail + post update
+  await page.click('.trow[data-open] .tt >> text=Self-added fixture'); await page.waitForSelector('[data-update-form]');
+  await page.fill('[data-update-form] input', 'Halfway there'); await page.click('[data-update-form] button'); await page.waitForTimeout(200);
+  await shot(page, `${tag}-member-detail`); await page.click('.sheet [data-close]');
+  // leave toggle
+  await page.click('[data-leave]'); await page.waitForTimeout(200);
+  if (!(await page.textContent('#view')).includes('on leave today')) errors.push(tag + ': leave not shown');
+  await shot(page, `${tag}-member-leave`);
+  // other sections redirect to My day
+  await page.goto(`${base}/#/tasks`); await page.waitForTimeout(200);
+  if (!(await page.$('.checklist, .empty'))) errors.push(tag + ': member could open admin page');
+  // waiting screen + sign-up form
   await page.evaluate(() => localStorage.setItem('mock_user', 'new')); await page.reload(); await page.waitForSelector('[data-again]');
-  await page.screenshot({ path: `${shots}/${tag}-member-waiting.png` });
-  await page.evaluate(() => localStorage.clear()); await page.reload(); await page.click('[data-mode=signup]');
-  await page.waitForSelector('input[name=name]');
-  await page.screenshot({ path: `${shots}/${tag}-signup.png` });
+  await shot(page, `${tag}-member-waiting`);
+  await page.evaluate(() => localStorage.clear()); await page.reload(); await page.click('[data-mode=signup]'); await page.waitForSelector('input[name=name]');
+  await shot(page, `${tag}-signup`);
   await page.close();
 }
+
 await runMember({ width: 390, height: 844 }, 'phone');
 await runMember({ width: 1366, height: 860 }, 'desktop');
-await run({ width: 390, height: 844 }, 'phone');
-await run({ width: 1366, height: 860 }, 'desktop');
+await runAdmin({ width: 390, height: 844 }, 'phone');
+await runAdmin({ width: 1366, height: 860 }, 'desktop');
 await browser.close(); srv.close();
 if (errors.length) { console.log('ERRORS:\n' + errors.join('\n')); process.exit(1); }
 console.log('UI smoke test passed');

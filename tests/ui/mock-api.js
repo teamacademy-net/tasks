@@ -34,10 +34,19 @@
   const candidates = [
     { id: 'c1', suggested_tracker: 'course', tracker: null, name: 'Fixture researched course', description: 'Fixture description', category: 'Courses', product_url: 'https://www.example.test/c1', published_price: '$1', duration: null, modules: 'Module A\nModule B', source_site: 'example.test', source_url: 'https://www.example.test/', researched_on: d(0), flags: ['Also listed under: Fixture category'], review_status: 'pending' },
     { id: 'c2', suggested_tracker: 'certification', tracker: null, name: 'Fixture researched cert', description: 'x', category: 'Certifications', product_url: 'https://www.example.test/c2', published_price: null, source_site: 'example.test', researched_on: d(0), flags: [], review_status: 'pending' }];
-  const db = { tasks, products, product_stages: productStages, stage_templates: stageTemplates, catalogue_candidates: candidates, initiatives: ini, task_templates: [{ id: 't1', name: 'Fixture template', title: 'Fixture', domain_id: 'TS', priority: 'P2', duration_days: 5, recurrence: 'none' }], people };
+  const dailyItems = [['p1', 'Video processing'], ['p1', 'Calendar admin'], ['p1', 'WhatsApp sales follow-up'], ['p2', 'Copilot counselling calls'], ['p0', 'Review team updates']].map(([person_id, title], i) => ({ id: 'di' + i, person_id, title, sort: i, active: true }));
+  const todayIST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  const dailyChecks = [{ id: 'dc1', item_id: 'di0', person_id: 'p1', day: todayIST, note: '3 videos', proof: [], done_at: new Date().toISOString() },
+    { id: 'dc2', item_id: 'di3', person_id: 'p2', day: d(-1), proof: [] }];
+  const leaveDays = [];
+  people.forEach(p => { p.working_days = [1, 2, 3, 4, 5, 6, 7]; p.time_zone = 'Asia/Kolkata'; });
+  tasks.push(T('Website dev phase 1', 'TS', null, 'p1', null, 'P2', 'Not started', { created_by: 'p1', created_at: d(-9) + 'T09:00:00Z' }),
+    T('Send CPHQ batch schedule', 'TA', null, 'p1', d(2), 'P2', 'Not started', { remind_weekly: true, created_at: d(-1) + 'T09:00:00Z' }),
+    T('Upload PMP mock test', 'TA', null, 'p2', d(-1), 'P2', 'Done', { completed_at: new Date().toISOString(), done_note: 'Uploaded to LMS', proof: [{ label: 'lms link', url: 'https://example.test/lms' }] }));
+  const db = { daily_items: dailyItems, daily_checks: dailyChecks, tasks, products, product_stages: productStages, stage_templates: stageTemplates, catalogue_candidates: candidates, initiatives: ini, task_templates: [{ id: 't1', name: 'Fixture template', title: 'Fixture', domain_id: 'TS', priority: 'P2', duration_days: 5, recurrence: 'none' }], people };
   const comments = []; const acts = [];
   const accessRequests = [{ user_id: 'u9', email: 'devi.new@test.local', full_name: 'Devi', status: 'pending', created_at: new Date().toISOString() }];
-  const tbl = { task: 'tasks', product: 'products', initiative: 'initiatives', template: 'task_templates', person: 'people', stage: 'product_stages', stageTemplate: 'stage_templates', candidate: 'catalogue_candidates' };
+  const tbl = { dailyItem: 'daily_items', check: 'daily_checks', task: 'tasks', product: 'products', initiative: 'initiatives', template: 'task_templates', person: 'people', stage: 'product_stages', stageTemplate: 'stage_templates', candidate: 'catalogue_candidates' };
   window.CC_CONFIG = { supabaseUrl: 'mock', supabaseAnonKey: 'mock', appName: 'Command Centre' };
   window.CC_MOCK_API = {
     configured: () => true,
@@ -53,15 +62,20 @@
     async approveAccess(uid, personId, role) { const r = accessRequests.find(x => x.user_id === uid); accessRequests.splice(accessRequests.indexOf(r), 1);
       if (personId) Object.assign(people.find(x => x.id === personId), { user_id: uid, email: r.email, role }); else people.push({ id: uid, name: r.full_name, email: r.email, role, active: true, user_id: uid }); return personId || uid; },
     async rejectAccess(uid) { accessRequests.find(x => x.user_id === uid).status = 'rejected'; },
-    loadAll: async () => ({ domains, categories: cats, stageTemplates: db.stage_templates, people: db.people, initiatives: db.initiatives, tasks: db.tasks, products: db.products.map(p => ({ ...p })), templates: db.task_templates, productStages: db.product_stages.map(s => ({ ...s })), candidates: db.catalogue_candidates.map(c => ({ ...c })) }),
+    loadAll: async () => ({ domains, categories: cats, stageTemplates: db.stage_templates, people: db.people, initiatives: db.initiatives, tasks: db.tasks, products: db.products.map(p => ({ ...p })), templates: db.task_templates, productStages: db.product_stages.map(s => ({ ...s })), candidates: db.catalogue_candidates.map(c => ({ ...c })), dailyItems: db.daily_items.map(x => ({ ...x })), dailyChecks: db.daily_checks.map(x => ({ ...x })), leaveDays: [...leaveDays] }),
+    addLeave: async (person_id, day) => { const r = { person_id, day }; leaveDays.push(r); return r; },
+    removeLeave: async (person_id, day) => { const i = leaveDays.findIndex(l => l.person_id === person_id && l.day === day); if (i >= 0) leaveDays.splice(i, 1); },
+    uploadProof: async (pid, file) => ({ label: file.name, path: pid + '/' + file.name }),
+    proofUrl: async () => 'about:blank',
     async save(kind, row) {
       const list = db[tbl[kind]];
       let r = row.id ? list.find(x => x.id === row.id) : null;
-      if (r) Object.assign(r, row, { updated_at: new Date().toISOString() }); else { r = { links: [], extra: {}, stage_due: {}, ...row, id: uid(), created_by: 'p0', created_at: new Date().toISOString() }; list.push(r); }
+      if (r) Object.assign(r, row, { updated_at: new Date().toISOString() }); else { r = { links: [], extra: {}, stage_due: {}, ...row, id: uid(), created_by: row.created_by || localStorage.getItem('mock_user') || 'p0', created_at: new Date().toISOString() }; list.push(r); }
       if (kind === 'stage' && !row.id) Object.assign(r, { status: 'Not started', evidence: [], ...row, id: r.id });
       if (kind === 'product' && !row.id) addStages(r);
       if (kind === 'stage') recompute(db.products.find(p => p.id === r.product_id));
-      if (kind === 'task' && r.status === 'Done') r.pct_complete = 100;
+      if (kind === 'task' && r.status === 'Done') { r.pct_complete = 100; r.completed_at = r.completed_at || new Date().toISOString(); }
+      if (kind === 'task' && r.status !== 'Done') r.completed_at = null;
       acts.unshift({ entity_type: kind, entity_id: r.id, entity_title: r.title || r.name, action: row.id ? 'updated' : 'created', actor_id: 'p0', created_at: new Date().toISOString(), changes: row.id ? { status: [null, r.status] } : null });
       return { ...r };
     },

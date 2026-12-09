@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Daily reminders / escalations and the Sunday digest. Run by .github/workflows/reminders.yml.
+// Monday reminders and the Sunday summary. Run by .github/workflows/reminders.yml every day at 07:00 Qatar;
+// on other days it only checks the database (keeps the free Supabase project awake).
 //
 // Environment (GitHub Secrets / Variables):
 //   SUPABASE_URL, SUPABASE_SERVICE_KEY   – database (service key bypasses row-level security; keep it secret)
@@ -9,9 +10,9 @@
 //   MAIL_FROM      e.g. "Command Centre <reminders@yourdomain.com>"
 //   APP_URL        link to the web app, e.g. https://<user>.github.io/command-centre/
 //   DIGEST_EXTRA_TO  optional comma-separated extra recipients for the Sunday digest
-//   MODE           daily | digest | auto (auto = digest on Sunday 08:00 run, else daily)
+//   MODE           monday | summary | ping | auto (auto: Monday → monday, Sunday → summary, else ping)
 //   DRY_RUN=1      print the e-mails instead of sending them
-import { planDaily, planDigest } from './lib/plan.mjs';
+import { planMonday, planSummary, addDays } from './lib/plan.mjs';
 
 const TZ = 'Asia/Qatar';
 const env = process.env;
@@ -49,10 +50,10 @@ const wrap = (title, inner) => `<!doctype html><html><body style="margin:0;backg
   <div style="background:#12355B;color:#fff;padding:16px 20px;border-radius:12px 12px 0 0"><b style="font-size:18px">Command Centre</b><div style="color:#9FE3E3;font-size:13px">${escH(title)}</div></div>
   <div style="background:#fff;padding:8px 20px 20px;border-radius:0 0 12px 12px">${inner}
   ${APP_URL ? `<p style="margin-top:22px"><a href="${escH(APP_URL)}" style="background:#0FA3A3;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600">Open Command Centre</a></p>` : ''}
-  </div><p style="color:#8795A1;font-size:11px;text-align:center">Sent automatically every day at 07:00 Qatar time.</p></div></body></html>`;
+  </div><p style="color:#8795A1;font-size:11px;text-align:center">Sent automatically by Command Centre.</p></div></body></html>`;
 
 function dailyHtml(e) {
-  return wrap(`Hi ${e.name}, here is what needs attention`, e.sections.map(s => `
+  return wrap(`Hi ${e.name}, a quick Monday check`, e.sections.map(s => `
     <h3 style="color:#12355B;font-size:15px;margin:18px 0 6px">${escH(s.title)}</h3>
     <ul style="padding-left:18px;margin:0">${s.lines.map(l => `<li style="margin:4px 0">${escH(l)}</li>`).join('')}</ul>`).join(''));
 }
@@ -101,42 +102,35 @@ async function main() {
   let mode = (env.MODE || 'auto').toLowerCase();
   if (mode === 'auto') {
     const weekday = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short' }).format(now);
-    const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: '2-digit', hourCycle: 'h23' }).format(now));
-    mode = env.SCHEDULE === '0 5 * * 0' || (weekday === 'Sun' && hour >= 8) ? 'digest' : 'daily';
+    mode = weekday === 'Mon' ? 'monday' : weekday === 'Sun' ? 'summary' : 'ping';
   }
   console.log(`Mode: ${mode} · today (Qatar): ${today} · dry run: ${DRY}`);
 
-  const [people, domains, tasks, products, stages] = await Promise.all([
-    select('people', '&order=name'), select('domains', '&order=sort'), select('tasks', '&limit=10000'),
-    select('products', '&archived=eq.false&limit=10000'), select('product_stages', '&order=sort&limit=50000'),
+  const since = addDays(today, -8);
+  const [people, tasks, dailyItems, dailyChecks, leaveDays] = await Promise.all([
+    select('people', '&order=name'), select('tasks', '&limit=20000'),
+    select('daily_items', '&limit=5000'), select('daily_checks', `&day=gte.${since}&limit=50000`), select('leave_days', `&day=gte.${since}&limit=5000`),
   ]);
-  // Academy product tracker is off unless ACADEMY=1 (decision 9 Dec 2026).
-  if (process.env.ACADEMY !== '1') products.length = 0;
-  for (const p of products) p.stages = stages.filter(s => s.product_id === p.id);
-  const data = { people, domains, tasks, products };
+  // "ping" runs on the other days only to keep the free Supabase project awake.
+  if (mode === 'ping') { console.log(`Database reachable: ${people.length} people, ${tasks.length} tasks. No e-mails today.`); return; }
   let failures = 0;
 
-  if (mode === 'digest') {
-    const d = planDigest(data, today);
+  if (mode === 'summary') {
+    const d = planSummary({ people, tasks, dailyItems, dailyChecks, leaveDays }, today);
     const to = new Set(people.filter(p => p.role === 'admin' && p.active !== false && p.email).map(p => p.email));
     (env.DIGEST_EXTRA_TO || '').split(',').map(s => s.trim()).filter(Boolean).forEach(x => to.add(x));
-    if (!to.size) console.warn('No admin e-mail address set – digest not sent.');
+    if (!to.size) console.warn('No admin e-mail address set – summary not sent.');
     for (const addr of to) {
-      try { await send({ to: addr, subject: d.subject, html: digestHtml(d), text: digestText(d) }); console.log(`Digest sent to ${addr}`); }
-      catch (err) { failures++; console.error(`Digest to ${addr} failed: ${err.message}`); }
+      try { await send({ to: addr, subject: d.subject, html: digestHtml(d), text: digestText(d) }); console.log(`Summary sent to ${addr}`); }
+      catch (err) { failures++; console.error(`Summary to ${addr} failed: ${err.message}`); }
     }
   } else {
-    const sinceLog = new Date(Date.now() - 120 * 86400000).toISOString();
-    const log = await select('notification_log', `&sent_at=gte.${sinceLog}&limit=50000`);
-    data.sentKeys = new Set(log.map(r => `${r.entity_type}|${r.entity_id}|${r.kind}|${r.ref_date}`));
-    const plan = planDaily(data, today);
-    console.log(`${plan.emails.length} e-mail(s) to send; ${plan.logRows.length} new alert(s).`);
-    const sentKeys = new Set();
+    const plan = planMonday({ people, tasks }, today);
+    console.log(`${plan.count} open task(s) need attention; ${plan.emails.length} e-mail(s) to send.`);
     for (const e of plan.emails) {
-      try { await send({ to: e.to, subject: e.subject, html: dailyHtml(e), text: dailyText(e) }); e.logKeys.forEach(k => sentKeys.add(k)); console.log(`Sent to ${e.name}`); }
+      try { await send({ to: e.to, subject: e.subject, html: dailyHtml(e), text: dailyText(e) }); console.log(`Sent to ${e.name}`); }
       catch (err) { failures++; console.error(`E-mail to ${e.name} failed: ${err.message}`); }
     }
-    if (!DRY) await insertLog(plan.logRows.filter(r => sentKeys.has(r._key)).map(({ _key, ...r }) => r));
   }
   if (failures) { console.error(`${failures} e-mail(s) failed.`); process.exit(1); }
 }

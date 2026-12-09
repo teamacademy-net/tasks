@@ -1,5 +1,11 @@
 # Assumptions, decisions and what I need from you
 
+> **Update 9 Dec 2026 (task system v2).** The sections below describe the first version. What changed:
+> daily checklists per person (custom working days, time zone, leave days) plus one-time tasks with only Pending/Done and an optional deadline;
+> no daily e-mails (Monday reminders + Sunday admin summary only); proof files go to a private Supabase Storage bucket (10 MB each);
+> In progress / Blocked, templates, initiatives, board and calendar are no longer shown; the Academy tracker is switched off.
+> Imported weekly tasks became open one-time tasks; recurring ops work should be re-entered as daily tasks under **Team**.
+
 ## What I need from you
 
 1. **Create the empty public repository** `teamacademy-net/command-centre` (setup guide step 1) and tell me, so I can upload the code.

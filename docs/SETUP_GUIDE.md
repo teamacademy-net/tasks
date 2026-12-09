@@ -20,7 +20,7 @@ Each step has three parts: **Do this**, **You'll know it worked when**, and **If
 
 - [ ] Step 1: Create the empty GitHub repository, then tell Claude
 - [ ] Step 2: Create the Supabase project
-- [ ] Step 3: Create the database (4 copy-pastes)
+- [ ] Step 3: Create the database (7 copy-pastes)
 - [ ] Step 4: Copy 3 keys from Supabase
 - [ ] Step 5: Choose and set up the e-mail sender
 - [ ] Step 6: Store the keys in GitHub
@@ -29,6 +29,7 @@ Each step has three parts: **Do this**, **You'll know it worked when**, and **If
 - [ ] Step 9: Create your own login, then let the team sign up
 - [ ] Step 10: Test the reminder e-mails
 - [ ] Step 11: Give the team their tasks
+- [ ] Step 12: Use the address tasks.teamacademy.net
 
 ---
 
@@ -66,9 +67,9 @@ Each step has three parts: **Do this**, **You'll know it worked when**, and **If
 
 ---
 
-## Step 3. Create the database: 5 copy-pastes (10 minutes)
+## Step 3. Create the database: 7 copy-pastes (10 minutes)
 
-You'll copy four files from GitHub and paste each into Supabase's SQL Editor. "SQL" is just the language the database understands; you don't need to read it.
+You'll copy seven files from GitHub and paste each into Supabase's SQL Editor. "SQL" is just the language the database understands; you don't need to read it.
 
 **How to copy a file from GitHub:** open the file → top-right of the file there's a 📍 **Copy raw file** icon (two overlapping squares) → click it.
 
@@ -82,7 +83,11 @@ Run these **in this order**, each in a new query:
 | 2 | `supabase/02_reference_data.sql` | Adds the 3 business areas, their categories, the 11 product stages and your 13 team members. **No tasks.** | *Success. No rows returned* |
 | 3 | `supabase/03_team_emails.sql` | Only **your own** e-mail is needed: replace `dinesh@example.com` with your real address, leave every other line as it is, and click Run. (Do this in Supabase only. Never type real addresses into the GitHub copy, which is public.) Your team add their own e-mails when they sign up in step 9. | A small table showing your e-mail |
 | 4 | `supabase/04_catalogue_research.sql` | Optional website research for the Academy product tracker, which is currently switched off. Harmless to run or skip. | *Success. No rows returned* |
-| 5 | `supabase/05_signup_approvals.sql` | Lets team members create their own login, which you then approve. **Already set up before 9 Dec? Run just this one file.** | *Success. No rows returned* |
+| 5 | `supabase/05_signup_approvals.sql` | Lets team members create their own login, which you then approve. | *Success. No rows returned* |
+| 6 | `supabase/06_daily_and_onetime.sql` | Daily checklists, working days, leave days, and the simple Pending/Done one-time tasks. | *Success. No rows returned* |
+| 7 | `supabase/07_proof_storage.sql` | A private folder for proof files (photos, PDFs, up to 10 MB). Only the uploader and you can open them. | *Success. No rows returned* |
+
+**Already set up before 9 Dec?** Run only the files you haven't run yet: 05 (if not done), then 06, then 07.
 
 **If it goes wrong**
 - *Red error that mentions "already exists"*: harmless. Every file can safely be run again.
@@ -178,7 +183,7 @@ From now on the site re-publishes by itself whenever the code changes.
 
 In Supabase, left sidebar 📍 **Authentication**:
 
-1. 📍 **URL Configuration** → **Site URL**: `https://teamacademy-net.github.io/command-centre/` → 📍 **Save**. Under **Redirect URLs** → 📍 **Add URL** → same address → 📍 **Save URLs**.
+1. 📍 **URL Configuration** → **Site URL**: `https://tasks.teamacademy.net/` → 📍 **Save**. Under **Redirect URLs** → 📍 **Add URL** → add both `https://tasks.teamacademy.net/` and `https://teamacademy-net.github.io/command-centre/` → 📍 **Save URLs**. (Until step 12 is finished, the github.io address is the one that works.)
 2. 📍 **Sign In / Providers**: keep **Allow new users to sign up** **ON**. Then open **Email** and turn 📍 **Confirm email** **OFF** → **Save**.
    This is safe: anyone who signs up sees nothing until **you approve them** in the app (step 9).
 3. *(Recommended)* 📍 **Emails** → **SMTP Settings** → turn on **Enable custom SMTP**, and fill in the same sender as step 5:
@@ -195,18 +200,24 @@ In Supabase, left sidebar 📍 **Authentication**:
 **Your own login (once, 2 minutes)**
 1. Supabase → 📍 **Authentication** → 📍 **Users** → 📍 **Add user** → **Create new user**.
 2. **E-mail**: the address you put on the Dinesh line in step 3. **Password**: one you choose. Tick 📍 **Auto Confirm User** → 📍 **Create user**.
-3. Open the app and sign in. You'll see **Overview, Team tasks, My tasks, More**.
+3. Open the app and sign in. You'll see **Today, Tasks, Daily history, Team, My day, More**.
 
 **Your team (no e-mail collecting, no Supabase for you)**
-1. Send everyone the app link: `https://teamacademy-net.github.io/command-centre/`
+1. Send everyone the app link: `https://tasks.teamacademy.net/` (or the github.io address until step 12 is done)
 2. They tap **New here? Create my account**, type their name, e-mail and a password of their choice.
 3. They see "Almost in! Dinesh needs to approve your account".
-4. You open **More → Team**. Under **🙋 Waiting for approval** you'll see their name. Pick who they are from the list (or "A new team member") and the role (normally **Member**) → 📍 **Approve**.
+4. You open **Team**. Under **🙋 Waiting for approval** you'll see their name. Pick who they are from the list (or "A new team member") and the role (normally **Member**) → 📍 **Approve**.
 5. They tap **Check again** and they're in.
 
 **What each person sees**
-- **Team member**: one screen, **My tasks**, with only their own tasks. Each task has one big button: **▶ Start**, then **✓ Mark done**. Tapping a task shows your notes and a box to send you a message. Nothing else to learn.
-- **You (Admin)**: **Overview** (the big picture), **Team tasks** (assign and watch everyone's work), **My tasks** (your own), **More** (team, import, templates). Each person updates their own task status; you assign, change deadlines, reassign and read their messages.
+- **Team member**: one screen, **My day**. At the top, today's **daily checklist** (tick each item; an optional note or proof). Below, **My tasks**: one-time tasks, each with one button **✓ Done** (optional note, file or link as proof). They can add their own one-time tasks and mark themselves **On leave today**. They never see anyone else.
+- **You (Admin)**:
+  - **Today**: one card per person with today's checklist progress and their open tasks, plus everything finished today.
+  - **Tasks**: all one-time tasks, Pending / Late / Done, filter by person, export to Excel, and **＋ Assign task**.
+  - **Daily history**: a person × day grid showing done, missed, leave and days off for the last 7, 14 or 30 days.
+  - **Team**: approve sign-ups, and for each person set their **working days**, **time zone** and **daily tasks**, or deactivate someone who has left.
+  - **My day**: your own checklist and tasks.
+  You assign and watch. Only the person doing a task ticks it done.
 - **Viewer** (optional role): sees everything, can't change anything.
 
 **Add the app to the phone's home screen**: iPhone: Safari → Share → **Add to Home Screen**. Android: Chrome → ⋮ → **Add to Home screen**.
@@ -215,33 +226,53 @@ In Supabase, left sidebar 📍 **Authentication**:
 
 ## Step 10. Test the reminder e-mails (5 minutes)
 
-1. GitHub repo → 📍 **Actions** → left list 📍 **Reminders & digest** → 📍 **Run workflow**.
-2. **Mode**: `daily`. Tick 📍 **Dry run** (this only *pretends* to send) → 📍 **Run workflow**.
-3. When it's green, click the run → **notify** → **Send reminders / digest**. The log lists each e-mail it *would* send. With no tasks yet it will say there's nothing to send, which is correct.
-4. Once you've added a test task due tomorrow, run it again **without** Dry run and check your inbox. Try **Mode: digest** too.
+1. GitHub repo → 📍 **Actions** → left list 📍 **Reminders & summary** → 📍 **Run workflow**.
+2. **Mode**: `monday`. Tick 📍 **Dry run** (this only *pretends* to send) → 📍 **Run workflow**.
+3. When it's green, click the run → **notify** → **Send reminders / summary**. The log lists each e-mail it *would* send. With no tasks yet it will say there's nothing to send, which is correct.
+4. Run it again **without** Dry run and check your inbox. Try **Mode: summary** too.
 
-It then runs by itself: **daily at 07:00 Qatar time** (reminders and escalations) and **Sundays at 08:00 Qatar time** (weekly digest). GitHub sometimes starts scheduled jobs 5 to 15 minutes late.
+It then runs by itself. There are **no daily e-mails**.
 
 | When | Who gets an e-mail |
 |---|---|
-| 3 days before a task deadline | Owner |
-| On the deadline day | Owner + admin |
-| Day after a missed deadline | Owner + admin, and it turns red in the app |
-| Overdue more than 3 days | Admin (daily escalation summary) |
-| Sunday 08:00 | Admin: weekly digest per business area |
+| Monday 07:00 Qatar time | Each member: their one-time tasks that are late, open 7+ days, or set to "remind weekly". You: one e-mail with everyone's list. |
+| Sunday 07:00 Qatar time | You: weekly summary. Daily checklist % per person, tasks finished, tasks still open. |
+
+The job also runs quietly on other days so the free Supabase project never falls asleep. GitHub sometimes starts scheduled jobs 5 to 15 minutes late.
 
 ---
 
 ## Step 11. Give the team their tasks
 
-**One at a time:** tap the **＋** button → title, owner, deadline, priority, any notes for them → **Create task**. It appears instantly on their **My tasks** screen.
+There are two kinds of work.
 
-**Many at once (Excel):**
-1. **More → Import & export** → Import **Tasks** → 📍 **⇩ Blank template** (or start from a file Claude made for you).
-2. One row per task: **Domain** (`Team Academy`, `Team Solutions` or `RRF`), **Task**, **Owner** (their name exactly as on **More → Team**), **Deadline** (e.g. `31/01/2027`), **Priority** (`P1`, `P2`, `P3`). Optional: **Notes**, **Repeats** (`Weekly`/`Monthly`).
-3. Upload. The preview flags any problem row before anything is saved → 📍 **Import**.
+**Daily tasks (the same small checklist every working day)**
+1. **Team** → tap a person.
+2. Tick their **working days** (for example Mon–Sat) and check their time zone.
+3. Under **Daily tasks**, add each item (for example "Reply to all student WhatsApp queries") → **Save**.
+4. From the next working day they see a fresh checklist each morning. A day they don't tick shows as missed in **Daily history**. It is not carried over.
 
-You can mix both, any time. To change a task later, tap it in **Team tasks**.
+**One-time tasks (anything with an end, with or without a deadline)**
+- **Tasks** → 📍 **＋ Assign task** → title, who, deadline (optional), notes, and tick **Remind every Monday** if you want a weekly nudge → **Save**.
+- Team members can add their own one-time tasks from **My day**.
+- Progress updates go in the task's **Updates** box. When it's done, the person taps **✓ Done**, with an optional note and proof. Done tasks move to history.
+
+**Many one-time tasks at once (Excel):** **More → Import & export** → **⇩ Blank template**. Columns: **Task**, **Owner** (name exactly as in **Team**), **Deadline** (optional, e.g. `31/01/2027`), **Business** (optional: `Team Academy`, `Team Solutions` or `RRF`), **Notes**, **Remind weekly** (`yes` or blank). Upload, check the preview → 📍 **Import**.
+
+---
+
+## Step 12. Use the address tasks.teamacademy.net (10 minutes, plus waiting)
+
+1. **Where your domain's DNS is managed** (the company where teamacademy.net is registered, or Cloudflare if you use it) → DNS records → 📍 **Add record**:
+   - Type: `CNAME`
+   - Name / Host: `tasks`
+   - Value / Target: `teamacademy-net.github.io`
+   - TTL: Auto. On Cloudflare, set the cloud to **DNS only** (grey).
+2. GitHub repo → 📍 **Settings** → 📍 **Pages** → **Custom domain**: `tasks.teamacademy.net` → 📍 **Save**. Wait until it says *DNS check successful* (minutes to a few hours), then tick 📍 **Enforce HTTPS**.
+3. GitHub repo → **Settings** → **Secrets and variables** → **Actions** → **Variables** → edit `APP_URL` to `https://tasks.teamacademy.net/` (so the e-mails link to the new address).
+4. Supabase step 8 already lists the new address, so logins keep working.
+
+The old github.io link will forward to the new address by itself.
 
 ---
 
@@ -250,12 +281,14 @@ You can mix both, any time. To change a task later, tap it in **Team tasks**.
 | Problem | Fix |
 |---|---|
 | Site says *Almost there, not connected* | `SUPABASE_URL` or `SUPABASE_ANON_KEY` missing or misspelt → fix → re-run **Deploy site**. |
-| Someone is stuck on "Almost in!" | Approve them under **More → Team → Waiting for approval**, then they tap **Check again**. |
-| A member sees no tasks | Nothing is assigned to them yet, or they were linked to the wrong name when approved. Check **Team tasks** with the owner filter. |
+| Someone is stuck on "Almost in!" | Approve them under **Team → Waiting for approval**, then they tap **Check again**. |
+| A member sees no tasks | Nothing is assigned to them yet, or they were linked to the wrong name when approved. Check **Tasks** with the person filter, and their daily list under **Team**. |
 | Reminder run shows red ❌ | Open the run log. *Missing secret* → add it. *Invalid login* → wrong app password or SMTP key. |
-| No reminders after a long break | GitHub pauses schedules after 60 days of no changes. The job makes a tiny automatic update to prevent this. If it happens: **Actions → Reminders & digest → Enable workflow**. |
+| No reminders after a long break | GitHub pauses schedules after 60 days of no changes. The job makes a tiny automatic update to prevent this. If it happens: **Actions → Reminders & summary → Enable workflow**. |
 | Supabase project paused | Free projects pause after about a week of no use; the daily job counts as use. If paused: Supabase dashboard → **Restore project**. |
 | Dates show in US format | The date picker follows your phone's region setting. Dates are stored correctly either way. |
+| tasks.teamacademy.net doesn't open | DNS can take a few hours. Check the CNAME in step 12 points to `teamacademy-net.github.io`, and that GitHub → Settings → Pages shows the domain. |
+| "Upload failed" when adding proof | Run `supabase/07_proof_storage.sql` (step 3). Files must be under 10 MB. |
 
 ## Changing the app later
 

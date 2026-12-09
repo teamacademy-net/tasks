@@ -1,18 +1,20 @@
-# Daily deadline reminders at 07:00 Qatar (04:00 UTC) and the weekly digest every Sunday 08:00 Qatar (05:00 UTC).
+# Runs every day at 07:00 Qatar (04:00 UTC):
+#   Monday → reminders for open one-time tasks (to the person and the admin)
+#   Sunday → weekly summary for the admin
+#   other days → no e-mails, only a database check that keeps the free Supabase project awake
 # GitHub may start scheduled jobs a few minutes late at busy times.
-name: Reminders & digest
+name: Reminders & summary
 
 on:
   schedule:
     - cron: '0 4 * * *'   # every day 07:00 Asia/Qatar
-    - cron: '0 5 * * 0'   # Sunday 08:00 Asia/Qatar
   workflow_dispatch:
     inputs:
       mode:
         description: 'What to send'
         type: choice
-        options: [daily, digest]
-        default: daily
+        options: [monday, summary]
+        default: monday
       dry_run:
         description: 'Dry run (print e-mails in the log instead of sending)'
         type: boolean
@@ -36,7 +38,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --omit=dev --no-audit --no-fund
-      - name: Send reminders / digest
+      - name: Send reminders / summary
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}

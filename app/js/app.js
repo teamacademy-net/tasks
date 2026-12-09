@@ -1,27 +1,23 @@
 // Entry point: sign-in, navigation and routing.
 import { api } from './api.js';
-import { S, loadAll, canWrite, isAdmin, FEATURES } from './state.js';
-import { esc, toast, $, $$, closeAllSheets, isOverdue } from './util.js';
-import { openTask, toggleDone, startTask, openInitiative, openTemplate, openPerson } from './forms.js';
-import { openProduct } from './productForm.js';
-import { renderDashboard } from './views/home.js';
+import { S, loadAll } from './state.js';
+import { esc, toast, $, $$, closeAllSheets } from './util.js';
+import { openTaskForm, openTaskDetail } from './work.js';
 import { renderMyTasks } from './views/mytasks.js';
-import { renderTasks } from './views/tasks.js';
-import { renderInitiatives } from './views/initiatives.js';
-import { renderAcademy } from './views/academy.js';
-import { renderMore, renderTeam, renderTemplates, renderActivity, renderAccount } from './views/more.js';
+import { renderOverview, renderTasksAdmin, renderHistory } from './views/admin.js';
+import { renderTeam } from './views/team.js';
+import { renderMore, renderAccount } from './views/more.js';
 import { renderImport } from './importExport.js';
 
 const app = $('#app');
 const APP_NAME = (window.CC_CONFIG || {}).appName || 'Command Centre';
 
+// Admin / viewer pages. Team members get one simple page (My day) plus their account.
 const ROUTES = {
-  '': renderDashboard, myday: renderMyTasks, mine: renderMyTasks, tasks: renderTasks, initiatives: renderInitiatives, academy: renderAcademy,
-  more: renderMore, team: renderTeam, templates: renderTemplates, activity: renderActivity, account: renderAccount, import: renderImport,
+  '': renderOverview, tasks: renderTasksAdmin, history: renderHistory, team: renderTeam, mine: renderMyTasks,
+  more: renderMore, account: renderAccount, import: renderImport,
 };
-const NAV = [['', '⌂', 'Overview'], ['tasks', '☰', 'Team tasks'], ['mine', '☀', 'My tasks'], ...(FEATURES.academy ? [['academy', '🎓', 'Academy']] : []), ['more', '⋯', 'More']];
-if (!FEATURES.academy) delete ROUTES.academy;
-// Team members get one simple screen (their own tasks) plus their account page.
+const NAV = [['', '◉', 'Today'], ['tasks', '☰', 'Tasks'], ['history', '▦', 'Daily history'], ['team', '👥', 'Team'], ['mine', '☀', 'My day'], ['more', '⋯', 'More']];
 const isMember = () => S.me?.role === 'member';
 const MEMBER_ROUTES = { account: renderAccount };
 
@@ -35,8 +31,8 @@ function shell() {
   if (isMember()) {
     app.innerHTML = `
     <div class="simple">
-      <header class="topbar"><div class="brand-s"><img src="icon.svg" alt=""><span>My tasks</span></div>
-        <div><a href="#/account" title="Password and account">⚙ Account</a><button data-signout>Sign out</button></div></header>
+      <header class="topbar"><div class="brand-s"><img src="icon.svg" alt=""><span>${esc(APP_NAME)}</span></div>
+        <div class="row gap"><a href="#/account" title="Password and account">Account</a><button data-signout>Sign out</button></div></header>
       <main id="view" class="simple-main" tabindex="-1"></main>
     </div>`;
     $('[data-signout]').onclick = async () => { await api.signOut(); location.hash = ''; location.reload(); };
@@ -46,10 +42,10 @@ function shell() {
     <div class="layout">
       <nav class="nav" aria-label="Main">
         <div class="brand"><img src="icon.svg" alt=""><span>${esc(APP_NAME)}</span></div>
-        ${NAV.map(([r, i, l]) => `<a href="#/${r}" data-nav="${r}"><span class="ni">${i}</span><span class="nl">${l}</span>${r === '' ? '<b class="badge" data-od-badge hidden></b>' : ''}</a>`).join('')}
+        ${NAV.map(([r, i, l]) => `<a href="#/${r}" data-nav="${r}"><span class="ni">${i}</span><span class="nl">${l}</span>${r === 'team' ? '<b class="badge" data-req-badge hidden></b>' : ''}</a>`).join('')}
+        <div class="nav-foot"><span class="small">${esc(S.me?.name || '')}</span><span class="tiny">${esc(S.me?.role || '')}</span></div>
       </nav>
       <main id="view" tabindex="-1"></main>
-      ${canWrite() ? '<button class="fab" data-new-task aria-label="New task">＋</button>' : ''}
     </div>`;
 }
 
@@ -63,10 +59,10 @@ function render() {
   fn(view, render, params);
   document.querySelectorAll('[data-nav]').forEach(a => {
     const r = a.dataset.nav;
-    a.classList.toggle('on', r === path || (r === 'more' && ['initiatives', 'team', 'templates', 'activity', 'account', 'import'].includes(path)));
+    a.classList.toggle('on', r === path || (r === 'more' && ['account', 'import'].includes(path)));
   });
-  const od = S.tasks.filter(isOverdue).length;
-  const b = $('[data-od-badge]'); if (b) { b.hidden = !od; b.textContent = od; }
+  const nReq = (S.accessRequests || []).filter(r => r.status === 'pending').length;
+  const b = $('[data-req-badge]'); if (b) { b.hidden = !nReq; b.textContent = nReq; }
   if (render.lastPath === path) window.scrollTo(0, scroll); else window.scrollTo(0, 0);
   render.lastPath = path;
 }
@@ -74,22 +70,10 @@ function render() {
 // One click handler for the whole app (rows, cards, buttons rendered anywhere)
 document.addEventListener('click', e => {
   const t = e.target;
-  const done = t.closest('[data-done]');
-  if (done) { e.stopPropagation(); return toggleDone(done.dataset.done); }
-  const start = t.closest('[data-start]');
-  if (start) { e.stopPropagation(); return startTask(start.dataset.start); }
   if (t.closest('select, input, textarea, a[href], label')) return;
   const map = [
-    ['[data-task]', el => openTask(el.dataset.task)],
-    ['[data-product]', el => openProduct(el.dataset.product)],
-    ['[data-initiative]', el => openInitiative(el.dataset.initiative)],
-    ['[data-new-task]', () => openTask()],
-    ['[data-new-product]', el => openProduct(el.dataset.newProduct)],
-    ['[data-new-initiative]', () => openInitiative()],
-    ['[data-new-template]', () => openTemplate()],
-    ['[data-template-id]', el => openTemplate(el.dataset.templateId)],
-    ['[data-new-person]', () => openPerson()],
-    ['[data-person]', el => openPerson(el.dataset.person)],
+    ['[data-task]', el => openTaskDetail(el.dataset.task)],
+    ['[data-new-task]', () => openTaskForm()],
   ];
   if (t.closest('.sheet-wrap')) return; // sheets handle their own clicks
   for (const [sel, fn] of map) { const el = t.closest(sel); if (el) { fn(el); return; } }
@@ -175,6 +159,7 @@ async function start() {
     S.me = await api.me();
     if (!S.me) return loginScreen();
     if (!S.me.role) return waitingScreen();
+    if (S.me.active === false) return loginScreen('This account has been deactivated. Please contact Dinesh.');
     await loadAll();
     lastLoad = Date.now();
     shell();

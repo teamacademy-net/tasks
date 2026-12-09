@@ -6,6 +6,7 @@ export const S = {
   domains: [], categories: [], people: [],
   initiatives: [], tasks: [], products: [], templates: [],
   productStages: [], stageTemplates: [], candidates: [], accessRequests: [],
+  dailyItems: [], dailyChecks: [], leaveDays: [],
   filters: JSON.parse(localStorage.getItem('cc_filters') || '{"domain":"","owner":"","priority":""}'),
 };
 
@@ -36,6 +37,26 @@ export function saveFilters() { localStorage.setItem('cc_filters', JSON.stringif
 // The Academy product tracker is switched off (decision 9 Dec 2026). Its data stays in the
 // database; set academy: true here (and ACADEMY=1 for the e-mail job) to bring it back.
 export const FEATURES = { academy: false };
+
+// ---------- days ----------
+export const ymdIn = (tz, d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+/** Today's date (YYYY-MM-DD) in a person's own time zone. */
+export const todayFor = p => ymdIn(p?.time_zone);
+export const dow = d => { const x = new Date(d + 'T00:00:00Z').getUTCDay(); return x === 0 ? 7 : x; }; // 1=Mon … 7=Sun
+export const workingDays = p => (p?.working_days?.length ? p.working_days : [1, 2, 3, 4, 5, 6]);
+export const isWorkingDay = (p, d) => workingDays(p).includes(dow(d));
+export const onLeave = (p, d) => S.leaveDays.some(l => l.person_id === p?.id && l.day === d);
+export const dailyItemsOf = p => S.dailyItems.filter(i => i.person_id === p?.id && i.active !== false).sort((a, b) => a.sort - b.sort || (a.created_at || '').localeCompare(b.created_at || ''));
+export const checksOf = (p, d) => S.dailyChecks.filter(c => c.person_id === p?.id && c.day === d);
+/** { state: 'off' | 'leave' | 'none' | 'work', done, total } for a person on a day */
+export function dayStatus(p, d) {
+  const items = dailyItemsOf(p);
+  if (onLeave(p, d)) return { state: 'leave', done: 0, total: items.length };
+  if (!isWorkingDay(p, d)) return { state: 'off', done: 0, total: items.length };
+  if (!items.length) return { state: 'none', done: 0, total: 0 };
+  const ids = new Set(items.map(i => i.id));
+  return { state: 'work', done: checksOf(p, d).filter(c => ids.has(c.item_id)).length, total: items.length };
+}
 
 export const isAdmin = () => S.me?.role === 'admin';
 export const canWrite = () => ['admin', 'member'].includes(S.me?.role);
