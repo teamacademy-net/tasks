@@ -16,7 +16,7 @@ export function renderTeam(el, rerender, params) {
   const people = [...S.people].sort((a, b) => (b.active !== false) - (a.active !== false) || a.name.localeCompare(b.name));
   el.innerHTML = `
     <header class="page-head"><div><h1>Team</h1><p class="sub">People, their daily tasks and working days</p></div>${isAdmin() ? '<button class="btn primary" data-new-person>＋ Add person</button>' : ''}</header>
-    ${isAdmin() ? `<section class="panel"><div class="panel-head"><h2>Waiting for approval <span class="count">${reqs.length}</span></h2></div>
+    ${isAdmin() && reqs.length ? `<section class="panel"><div class="panel-head"><h2>Waiting for approval <span class="count">${reqs.length}</span></h2></div>
       ${reqs.length ? reqs.map(r => `<div class="approve-row" data-req="${esc(r.user_id)}">
         <div><b>${esc(r.full_name || '(no name given)')}</b> <span class="small muted">${esc(r.email)} · ${esc(fmtDateTime(r.created_at))}</span></div>
         <div class="grid2">

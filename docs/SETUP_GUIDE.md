@@ -20,7 +20,7 @@ Each step has three parts: **Do this**, **You'll know it worked when**, and **If
 
 - [ ] Step 1: Create the empty GitHub repository, then tell Claude
 - [ ] Step 2: Create the Supabase project
-- [ ] Step 3: Create the database (7 copy-pastes)
+- [ ] Step 3: Create the database (8 copy-pastes)
 - [ ] Step 4: Copy 3 keys from Supabase
 - [ ] Step 5: Choose and set up the e-mail sender
 - [ ] Step 6: Store the keys in GitHub
@@ -67,9 +67,9 @@ Each step has three parts: **Do this**, **You'll know it worked when**, and **If
 
 ---
 
-## Step 3. Create the database: 7 copy-pastes (10 minutes)
+## Step 3. Create the database: 8 copy-pastes (10 minutes)
 
-You'll copy seven files from GitHub and paste each into Supabase's SQL Editor. "SQL" is just the language the database understands; you don't need to read it.
+You'll copy eight files from GitHub and paste each into Supabase's SQL Editor. "SQL" is just the language the database understands; you don't need to read it.
 
 **How to copy a file from GitHub:** open the file → top-right of the file there's a 📍 **Copy raw file** icon (two overlapping squares) → click it.
 
@@ -87,7 +87,9 @@ Run these **in this order**, each in a new query:
 | 6 | `supabase/06_daily_and_onetime.sql` | Daily checklists, working days, leave days, and the simple Pending/Done one-time tasks. | *Success. No rows returned* |
 | 7 | `supabase/07_proof_storage.sql` | A private folder for proof files (photos, PDFs, up to 10 MB). Only the uploader and you can open them. | *Success. No rows returned* |
 
-**Already set up before 9 Dec?** Run only the files you haven't run yet: 05 (if not done), then 06, then 07.
+| 8 | `supabase/08_open_signup.sql` | **No approval needed**: anyone who creates an account gets straight in as a team member and sees only their own work. They're matched to their name on the team list automatically. (To bring approvals back later, run 05 again.) | *Success. No rows returned* |
+
+**Already set up before 9 Dec?** Run only the files you haven't run yet: 05 (if not done), then 06, 07 and 08.
 
 **If it goes wrong**
 - *Red error that mentions "already exists"*: harmless. Every file can safely be run again.
@@ -205,9 +207,8 @@ In Supabase, left sidebar 📍 **Authentication**:
 **Your team (no e-mail collecting, no Supabase for you)**
 1. Send everyone the app link: `https://tasks.teamacademy.net/` (or the github.io address until step 12 is done)
 2. They tap **New here? Create my account**, type their name, e-mail and a password of their choice.
-3. They see "Almost in! Dinesh needs to approve your account".
-4. You open **Team**. Under **🙋 Waiting for approval** you'll see their name. Pick who they are from the list (or "A new team member") and the role (normally **Member**) → 📍 **Approve**.
-5. They tap **Check again** and they're in.
+3. They're in straight away and see **My day**. If their name matches someone on the team list (e.g. "Devi" or "Devi R" → Devi), they're linked to that person and see the tasks you gave them. Otherwise they're added as a new team member.
+4. They stay signed in on that phone or computer. They only sign in again if they tap **Sign out** or clear the browser.
 
 **What each person sees**
 - **Team member**: one screen, **My day**. At the top, today's **daily checklist** (tick each item; an optional note or proof). Below, **My tasks**: one-time tasks, each with one button **✓ Done** (optional note, file or link as proof). They can add their own one-time tasks and mark themselves **On leave today**. They never see anyone else.

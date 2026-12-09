@@ -9,3 +9,6 @@ done
 psql -d cc_test -At -v ON_ERROR_STOP=1 -f tests/sql/10_rls_test.sql 2>&1 | grep -v '^$'
 psql -d cc_test -At -v ON_ERROR_STOP=1 -f tests/sql/20_signup_test.sql 2>&1 | grep -v "^$"
 psql -d cc_test -At -v ON_ERROR_STOP=1 -f tests/sql/30_daily_test.sql 2>&1 | grep -v "^$"
+psql -q -d cc_test -v ON_ERROR_STOP=1 -f supabase/08_open_signup.sql >/dev/null
+psql -q -d cc_test -v ON_ERROR_STOP=1 -f supabase/08_open_signup.sql >/dev/null
+psql -d cc_test -At -v ON_ERROR_STOP=1 -f tests/sql/40_open_signup_test.sql 2>&1 | grep -v "^$"
