@@ -158,3 +158,4 @@ a.stat:hover { border-color: #CBD3DC; }
 .login { background: linear-gradient(160deg, #0F2A47 0%, #1B3E66 60%, #0E8F8F 150%); }
 .menu.panel { display: grid; padding: 6px; } .menu.panel a, .menu.panel button { padding: 12px; border-radius: 8px; text-align: left; background: none; border: 0; font: inherit; color: var(--text); cursor: pointer; }
 .menu.panel a:hover, .menu.panel button:hover { background: var(--bg); }
+[hidden]{display:none!important}

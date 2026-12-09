@@ -68,6 +68,7 @@ const realApi = {
       const rows = id ? ok(await c.from('people').select('*').eq('id', id).limit(1)) : [];
       if (rows[0]) return { ...rows[0], authEmail: rows[0].email || '', adminLink: true };
       try { localStorage.removeItem(KEY_STORE); } catch { /* ignore */ }   // link no longer valid
+      realApi.adminLinkInvalid = true;
       return null;
     }
     if (!user) return null;

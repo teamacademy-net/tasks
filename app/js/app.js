@@ -157,7 +157,7 @@ async function start() {
   app.innerHTML = '<div class="loading">Loading…</div>';
   try {
     S.me = await api.me();
-    if (!S.me) return loginScreen();
+    if (!S.me) return loginScreen(api.adminLinkInvalid ? 'This admin link is not active yet. In Supabase, run supabase/09_admin_link.sql (after 06, 07 and 08) and open the new link it shows.' : undefined);
     if (!S.me.role) return waitingScreen();
     if (S.me.active === false) return loginScreen('This account has been deactivated. Please contact Dinesh.');
     await loadAll();
