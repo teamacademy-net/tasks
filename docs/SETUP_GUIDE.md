@@ -20,7 +20,7 @@ Each step has three parts: **Do this**, **You'll know it worked when**, and **If
 
 - [ ] Step 1: Create the empty GitHub repository, then tell Claude
 - [ ] Step 2: Create the Supabase project
-- [ ] Step 3: Create the database (8 copy-pastes)
+- [ ] Step 3: Create the database (9 copy-pastes)
 - [ ] Step 4: Copy 3 keys from Supabase
 - [ ] Step 5: Choose and set up the e-mail sender
 - [ ] Step 6: Store the keys in GitHub
@@ -67,9 +67,9 @@ Each step has three parts: **Do this**, **You'll know it worked when**, and **If
 
 ---
 
-## Step 3. Create the database: 8 copy-pastes (10 minutes)
+## Step 3. Create the database: 9 copy-pastes (10 minutes)
 
-You'll copy eight files from GitHub and paste each into Supabase's SQL Editor. "SQL" is just the language the database understands; you don't need to read it.
+You'll copy nine files from GitHub and paste each into Supabase's SQL Editor. "SQL" is just the language the database understands; you don't need to read it.
 
 **How to copy a file from GitHub:** open the file → top-right of the file there's a 📍 **Copy raw file** icon (two overlapping squares) → click it.
 
@@ -89,7 +89,9 @@ Run these **in this order**, each in a new query:
 
 | 8 | `supabase/08_open_signup.sql` | **No approval needed**: anyone who creates an account gets straight in as a team member and sees only their own work. They're matched to their name on the team list automatically. (To bring approvals back later, run 05 again.) | *Success. No rows returned* |
 
-**Already set up before 9 Dec?** Run only the files you haven't run yet: 05 (if not done), then 06, 07 and 08.
+| 9 | `supabase/09_admin_link.sql` | Makes **your private admin link**: it opens the admin portal with no sign-in. The result box shows the link: copy it, open it once, and bookmark it. Keep it private, because anyone with it is admin. Lost it, or shared it by mistake? Run this file again; you get a new link and the old one stops working. | A row with *YOUR ADMIN LINK* |
+
+**Already set up before 9 Dec?** Run only the files you haven't run yet: 05 (if not done), then 06, 07, 08 and 09.
 
 **If it goes wrong**
 - *Red error that mentions "already exists"*: harmless. Every file can safely be run again.
@@ -199,7 +201,7 @@ In Supabase, left sidebar 📍 **Authentication**:
 
 ## Step 9. Create your own login, then let the team sign up
 
-**Your own login (once, 2 minutes)**
+**Your own access: just open your admin link from step 3 (file 09).** No sign-in needed. If you'd rather use a normal login instead (optional):
 1. Supabase → 📍 **Authentication** → 📍 **Users** → 📍 **Add user** → **Create new user**.
 2. **E-mail**: the address you put on the Dinesh line in step 3. **Password**: one you choose. Tick 📍 **Auto Confirm User** → 📍 **Create user**.
 3. Open the app and sign in. You'll see **Today, Tasks, Daily history, Team, My day, More**.

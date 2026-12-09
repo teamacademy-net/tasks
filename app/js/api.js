@@ -4,11 +4,24 @@
 const cfg = window.CC_CONFIG || {};
 let sb = null;
 
+// Private admin link (#admin=<key>, made by supabase/09_admin_link.sql): opens the admin
+// portal with no sign-in. The key is kept on this device and sent with every request.
+const KEY_STORE = 'cc_admin_key';
+(() => {
+  const m = location.hash.match(/admin=([A-Za-z0-9]{20,})/);
+  if (m) {
+    try { localStorage.setItem(KEY_STORE, m[1]); } catch { /* private mode */ }
+    history.replaceState(null, '', location.pathname + location.search + '#/');
+  }
+})();
+const adminKey = (() => { try { return localStorage.getItem(KEY_STORE) || ''; } catch { return ''; } })();
+
 function client() {
   if (!sb) {
     if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) throw new Error('App is not configured yet: Supabase URL / anon key missing (see docs/SETUP_GUIDE.md).');
     sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+      ...(adminKey ? { global: { headers: { 'x-admin-key': adminKey } } } : {}),
     });
   }
   return sb;
@@ -24,7 +37,7 @@ const realApi = {
   configured: () => Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey),
 
   // ---------- auth ----------
-  async session() { return ok(await client().auth.getSession()).session; },
+  async session() { return ok(await client().auth.getSession()).session || (adminKey ? { adminLink: true } : null); },
   onAuth(cb) { client().auth.onAuthStateChange((evt, session) => cb(evt, session)); },
   async signInPassword(email, password) { return ok(await client().auth.signInWithPassword({ email, password })); },
   async signInLink(email) {
@@ -43,13 +56,20 @@ const realApi = {
   async rejectAccess(userId) { return ok(await client().rpc('reject_access', { p_user: userId })); },
   async accessRequests() { return ok(await client().from('access_requests').select('*').order('created_at')); },
   async updatePassword(password) { return ok(await client().auth.updateUser({ password })); },
-  async signOut() { await client().auth.signOut(); },
+  async signOut() { try { localStorage.removeItem(KEY_STORE); } catch { /* ignore */ } await client().auth.signOut(); },
 
   // Links this login to its row in "people" (by email) and returns that row.
   async me() {
     const c = client();
     await c.rpc('claim_person');
     const { data: { user } } = await c.auth.getUser();
+    if (!user && adminKey) {
+      const id = ok(await c.rpc('current_person_id'));
+      const rows = id ? ok(await c.from('people').select('*').eq('id', id).limit(1)) : [];
+      if (rows[0]) return { ...rows[0], authEmail: rows[0].email || '', adminLink: true };
+      try { localStorage.removeItem(KEY_STORE); } catch { /* ignore */ }   // link no longer valid
+      return null;
+    }
     if (!user) return null;
     S_name = user.user_metadata?.full_name || '';
     const rows = ok(await c.from('people').select('*').eq('user_id', user.id).limit(1));
