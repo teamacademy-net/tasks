@@ -122,3 +122,9 @@ create policy tasks_insert on public.tasks for insert to authenticated
 
 grant select, insert, update, delete on public.daily_items, public.daily_checks, public.leave_days to authenticated;
 grant execute on function public.person_today(uuid) to authenticated;
+
+-- The e-mail job (GitHub Actions) reads with the secret "service_role" key.
+-- Newer Supabase projects don't grant it table access automatically, so grant it here.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to service_role;

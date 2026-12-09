@@ -287,6 +287,7 @@ The old github.io link will forward to the new address by itself.
 | No reminders after a long break | GitHub pauses schedules after 60 days of no changes. The job makes a tiny automatic update to prevent this. If it happens: **Actions → Reminders & summary → Enable workflow**. |
 | Supabase project paused | Free projects pause after about a week of no use; the daily job counts as use. If paused: Supabase dashboard → **Restore project**. |
 | Dates show in US format | The date picker follows your phone's region setting. Dates are stored correctly either way. |
+| Reminder run says *permission denied for table tasks* | Run `supabase/06_daily_and_onetime.sql` again (it gives the e-mail job read access). |
 | tasks.teamacademy.net doesn't open | DNS can take a few hours. Check the CNAME in step 12 points to `teamacademy-net.github.io`, and that GitHub → Settings → Pages shows the domain. |
 | "Upload failed" when adding proof | Run `supabase/07_proof_storage.sql` (step 3). Files must be under 10 MB. |
 
