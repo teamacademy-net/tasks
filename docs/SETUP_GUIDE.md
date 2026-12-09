@@ -154,7 +154,7 @@ On GitHub, open your repository → 📍 **Settings** (top bar of the repo, far 
 
 | Name | Value |
 |---|---|
-| `APP_URL` | `https://teamacademy-net.github.io/command-centre/` |
+| `APP_URL` | `https://teamacademy-net.github.io/tasks/` |
 | `MAIL_FROM` | `Command Centre <the sending address>`, e.g. `Command Centre <reminders@teamacademy.net>` |
 | `SMTP_HOST` | **Brevo only**: `smtp-relay.brevo.com` |
 | `SMTP_PORT` | **Brevo only**: `587` |
@@ -169,7 +169,7 @@ On GitHub, open your repository → 📍 **Settings** (top bar of the repo, far 
 2. Top bar of the repo → 📍 **Actions**. If you see a yellow box, click 📍 **I understand my workflows, go ahead and enable them**.
 3. In the left list click 📍 **Deploy site** → on the right 📍 **Run workflow** → green 📍 **Run workflow**.
 4. Wait about a minute and refresh. A **green tick** means it's published.
-5. Open `https://teamacademy-net.github.io/command-centre/`.
+5. Open `https://teamacademy-net.github.io/tasks/`.
 
 **You'll know it worked when** you see the Command Centre sign-in page.
 
@@ -185,7 +185,7 @@ From now on the site re-publishes by itself whenever the code changes.
 
 In Supabase, left sidebar 📍 **Authentication**:
 
-1. 📍 **URL Configuration** → **Site URL**: `https://tasks.teamacademy.net/` → 📍 **Save**. Under **Redirect URLs** → 📍 **Add URL** → add both `https://tasks.teamacademy.net/` and `https://teamacademy-net.github.io/command-centre/` → 📍 **Save URLs**. (Until step 12 is finished, the github.io address is the one that works.)
+1. 📍 **URL Configuration** → **Site URL**: `https://tasks.teamacademy.net/` → 📍 **Save**. Under **Redirect URLs** → 📍 **Add URL** → add both `https://teamacademy-net.github.io/tasks/` and `https://tasks.teamacademy.net/` → 📍 **Save URLs**. (Until step 12 is finished, the github.io address is the one that works.)
 2. 📍 **Sign In / Providers**: keep **Allow new users to sign up** **ON**. Then open **Email** and turn 📍 **Confirm email** **OFF** → **Save**.
    This is safe: anyone who signs up sees nothing until **you approve them** in the app (step 9).
 3. *(Recommended)* 📍 **Emails** → **SMTP Settings** → turn on **Enable custom SMTP**, and fill in the same sender as step 5:

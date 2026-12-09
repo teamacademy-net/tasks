@@ -8,7 +8,7 @@
 
 ## What I need from you
 
-1. **Create the empty public repository** `teamacademy-net/command-centre` (setup guide step 1) and tell me, so I can upload the code.
+1. **Create the empty public repository** `teamacademy-net/tasks` (setup guide step 1) and tell me, so I can upload the code.
 2. **Your pending task list**, whenever you're ready. Use [`seed/tasks_template.csv`](../seed/tasks_template.csv) or just send the list. No tasks were invented, so the app starts empty.
 3. **Team e-mail addresses** for the 13 people (in `supabase/03_team_emails.sql` or **More → Team**). Yours is needed before your first login.
 4. **The e-mail account that sends reminders**: Gmail/Google Workspace with an app password, or a free Brevo account (setup guide step 5 shows how to tell which fits).
