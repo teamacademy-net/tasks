@@ -72,8 +72,8 @@ export function toast(msg, kind = 'ok') {
   const el = document.createElement('div');
   el.className = `toast ${kind}`;
   el.textContent = msg;
-  box.appendChild(el);
-  setTimeout(() => el.remove(), kind === 'err' ? 6000 : 2800);
+  box.replaceChildren(el);   // one message at a time
+  setTimeout(() => el.remove(), kind === 'err' ? 6000 : 2200);
 }
 
 let sheetStack = [];

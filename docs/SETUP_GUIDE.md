@@ -93,6 +93,8 @@ Run these **in this order**, each in a new query:
 
 | 10 | `supabase/10_notifications_v3.sql` | Version 3: To do → Working on it → Done, no deadlines, **in-app notifications and reminders**, and **Delete person**. It also moves the 24 weekly responsibilities into each person's daily checklist. | *Success. No rows returned* |
 | 11 | `supabase/11_daily_start_finish.sql` | Daily checklist items get **▶ Start → ✓ Finish** like tasks (no more one-click ticks). | *Success. No rows returned* |
+| 12 | `12_daily_checklists.sql` (in the project files, not on GitHub) | Loads everyone's daily checklist. | A table of people and their items |
+| 13 | `supabase/13_fix_duplicate_daily.sql` | Removes duplicate daily items (e.g. PPTs twice) and blocks duplicates in future. | A table of people and item counts |
 
 **Already set up before 9 Dec?** Run only the files you haven't run yet: 05 (if not done), then 06, 07, 08, 09, 10 and 11.
 
@@ -199,10 +201,11 @@ In Supabase, left sidebar 📍 **Authentication**:
 4. They stay signed in on that phone or computer. They only sign in again if they tap **Sign out** or clear the browser.
 
 **What each person sees**
-- **Team member**: one page, **Today**.
-  - One list with everything for today: their **daily ops items** (tagged DAILY, fresh every working day) and their **open tasks** (tagged TASK, they stay until finished).
-  - Every item has the same two buttons: **▶ Start**, then **✓ Finish** (optional note, file or link as proof). Finished items move to **Done today**; older finished tasks are under **Finished earlier**.
-  - **＋ Add task** for extra work, **On leave today**, and the 🔔 bell. They never see anyone else.
+- **Team member**: one clean page.
+  - A progress bar ("4 of 7 done today").
+  - **To do**: their daily work for today plus any extra tasks, all in one list. Each line has one button: **Start**, then **Finish** (optional note, file or link as proof). **＋ Add task** for extra work.
+  - **Completed today** below, and **Completed earlier** for older finished tasks.
+  - **On leave today** and the 🔔 bell. They never see anyone else.
 - **You (Admin)**:
   - **Overview**: one card per person with today's checklist progress and their open tasks, plus everything finished today.
   - **Tasks**: all one-time tasks (To do / Working on it / Done), filter by person, Excel import and export, **＋ Assign task**.

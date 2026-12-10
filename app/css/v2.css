@@ -208,3 +208,35 @@ a.stat:hover { border-color: #CBD3DC; }
 .panel-head .progress-pill{margin-left:8px}
 .mini-list li.started{color:var(--amber)}
 .topbar button,.topbar a{white-space:nowrap}
+/* v3.2: member "To do" page – clean list */
+.w-page{max-width:760px;margin:0 auto}
+.w-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
+.w-head h1{margin:0;font-size:1.5rem;color:var(--navy)}
+.w-head .sub{margin:2px 0 0}
+.w-progress{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.w-progress b{color:var(--navy)}
+.w-progress p{margin:8px 0 0}
+.w-bar{height:8px;background:var(--line-2);border-radius:4px;overflow:hidden;margin-top:8px}
+.w-bar span{display:block;height:100%;background:var(--teal);border-radius:4px;transition:width .3s}
+.w-list{list-style:none;margin:0;padding:0}
+.w-row{display:flex;align-items:center;gap:14px;padding:13px 2px;border-top:1px solid var(--line-2)}
+.w-list .w-row:first-child{border-top:0}
+.w-row[data-row^="t:"]{cursor:pointer}
+.w-dot{width:22px;height:22px;border-radius:50%;border:2px solid #C3CDD8;flex:none;display:grid;place-items:center;font-size:.72rem;font-weight:800;color:#fff}
+.w-row.working .w-dot{border-color:var(--teal);background:radial-gradient(circle,var(--teal) 0 4px,transparent 5px)}
+.w-row.done .w-dot{background:var(--green);border-color:var(--green)}
+.w-body{flex:1;min-width:0}
+.w-title{font-weight:600;color:var(--navy);line-height:1.3}
+.w-row.done .w-title{color:#6B7A8C;font-weight:500}
+.w-sub{font-size:.8rem;color:var(--muted);margin-top:2px}
+.w-row.working .w-sub{color:var(--teal);font-weight:600}
+.w-note{font-size:.82rem;color:#3D4D60;margin-top:4px;padding-left:8px;border-left:2px solid var(--line)}
+.w-act{flex:none}
+.btn.w-start{min-width:84px;background:#fff;border:1.5px solid var(--navy-2);color:var(--navy-2);font-weight:700;padding:7px 14px}
+.btn.w-start:hover{background:#F2F6FA}
+.btn.w-finish{min-width:84px;background:var(--teal);border:1.5px solid var(--teal);color:#fff;font-weight:700;padding:7px 14px}
+.w-undo{background:none;border:0;color:var(--muted);font:inherit;font-size:.8rem;cursor:pointer;padding:6px}
+.w-undo:hover{color:var(--navy);text-decoration:underline}
+.w-earlier summary{cursor:pointer;list-style:none}
+/* admin team cards: top-aligned content */
+.pcard{align-content:start;align-items:start}

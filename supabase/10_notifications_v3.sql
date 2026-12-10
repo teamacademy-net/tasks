@@ -34,12 +34,13 @@ create trigger tasks_started_at before insert or update on public.tasks
 -- The 24 team responsibilities imported on 9 Dec are everyday ops work:
 -- move them into each person's daily checklist and remove them from tasks.
 insert into public.daily_items (person_id, title, sort)
-select t.owner_id, t.title,
+select distinct on (t.owner_id, lower(t.title)) t.owner_id, t.title,
        coalesce((select max(sort) + 1 from public.daily_items d where d.person_id = t.owner_id), 0)
          + row_number() over (partition by t.owner_id order by t.created_at, t.title) - 1
   from public.tasks t
  where t.status <> 'Done' and t.notes = 'Weekly responsibility – update progress each week'
-   and not exists (select 1 from public.daily_items d where d.person_id = t.owner_id and lower(d.title) = lower(t.title) and d.active);
+   and not exists (select 1 from public.daily_items d where d.person_id = t.owner_id and lower(d.title) = lower(t.title) and d.active)
+ order by t.owner_id, lower(t.title), t.created_at;
 delete from public.tasks where status <> 'Done' and notes = 'Weekly responsibility – update progress each week';
 
 -- ---------- notifications ----------

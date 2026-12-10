@@ -21,3 +21,7 @@ psql -d cc_test -At -v ON_ERROR_STOP=1 -f tests/sql/60_v3_test.sql 2>&1 | grep -
 psql -q -d cc_test -v ON_ERROR_STOP=1 -f supabase/11_daily_start_finish.sql >/dev/null
 psql -q -d cc_test -v ON_ERROR_STOP=1 -f supabase/11_daily_start_finish.sql >/dev/null
 psql -d cc_test -At -v ON_ERROR_STOP=1 -c "insert into daily_checks (item_id, person_id, day) select id, person_id, current_date from daily_items where active limit 1 on conflict do nothing returning 'started row', done_at is null"
+psql -q -d cc_test -v ON_ERROR_STOP=1 -c "insert into daily_items (person_id, title, sort) select person_id, upper(title), 99 from daily_items where active limit 1" >/dev/null 2>&1 || true
+psql -q -d cc_test -v ON_ERROR_STOP=1 -f supabase/13_fix_duplicate_daily.sql >/dev/null
+psql -q -d cc_test -v ON_ERROR_STOP=1 -f supabase/13_fix_duplicate_daily.sql >/dev/null
+psql -d cc_test -At -c "select 'duplicate active daily items', count(*) from (select 1 from daily_items where active group by person_id, lower(trim(title)) having count(*) > 1) x"

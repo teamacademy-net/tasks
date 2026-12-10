@@ -4,12 +4,12 @@ import { esc, fmtDate, fmtDateTime, today, $, $$ } from '../util.js';
 import { isPending, dueText, avatar, openTaskForm, openTaskDetail, proofList, bindProof, statusKey, STATUS_LABEL, openDays } from '../work.js';
 import { exportRows } from '../importExport.js';
 
-const team = () => S.people.filter(p => p.active !== false && !p.is_external && p.role !== 'viewer').sort((a, b) => (a.role === 'admin') - (b.role === 'admin') || a.name.localeCompare(b.name));
+const team = () => S.people.filter(p => p.active !== false && !p.is_external && p.role === 'member').sort((a, b) => (a.role === 'admin') - (b.role === 'admin') || a.name.localeCompare(b.name));
 const addDays = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const dayChip = st => st.state === 'leave' ? '<span class="chip-s leave">On leave</span>'
   : st.state === 'off' ? '<span class="chip-s off">Day off</span>'
   : st.state === 'none' ? '<span class="chip-s off">No daily tasks</span>'
-  : `<span class="chip-s ${st.done === st.total ? 'ok' : st.done ? 'part' : 'zero'}">${st.done}/${st.total} daily</span>`;
+  : `<span class="chip-s ${st.done === st.total ? 'ok' : st.done ? 'part' : 'zero'}">${st.done}/${st.total} daily work</span>`;
 
 // ---------------------------------------------------------------- Today
 export function renderOverview(el) {
@@ -36,7 +36,7 @@ export function renderOverview(el) {
         const wN = mine.filter(t => statusKey(t) === 'working').length;
         const items = dailyItemsOf(p), checks = checksOf(p, d);
         return `<button class="pcard" data-person-view="${p.id}">
-          <div class="row gap">${avatar(p)}<div class="grow"><b>${esc(p.name)}</b><div class="small muted">${mine.length - wN} to do · ${wN} working on it</div></div>${dayChip(st)}</div>
+          <div class="row gap">${avatar(p)}<div class="grow"><b>${esc(p.name)}</b><div class="small muted">Extra tasks: ${mine.length - wN} to do · ${wN} in progress</div></div>${dayChip(st)}</div>
           ${st.state === 'work' ? `<div class="mini-bar"><span style="width:${Math.round(100 * st.done / st.total)}%"></span></div>
             <ul class="mini-list">${items.map(i => { const c = checks.find(x => x.item_id === i.id); return `<li class="${c?.done_at ? 'ok' : c ? 'started' : ''}">${c?.done_at ? '✓' : c ? '▶' : '○'} ${esc(i.title)}</li>`; }).join('')}</ul>` : ''}
         </button>`;
