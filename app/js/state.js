@@ -14,7 +14,7 @@ export async function loadAll() {
   await api.refreshNotifications?.().catch(() => null);   // creates any reminders that are due
   const [all, notes, updates] = await Promise.all([api.loadAll(), api.notifications ? api.notifications().catch(() => []) : [],
     api.updates ? api.updates().catch(() => []) : []]);
-  Object.assign(S, all, { notifications: notes, updates });
+  Object.assign(S, all, { notifications: notes.filter(n => n.kind !== 'done'), updates });
   S.accessRequests = S.me?.role === 'admin' ? await api.accessRequests().catch(() => []) : [];
   linkStages();
 }

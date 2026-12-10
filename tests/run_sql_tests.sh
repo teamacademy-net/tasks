@@ -27,4 +27,6 @@ psql -q -d cc_test -v ON_ERROR_STOP=1 -f supabase/13_fix_duplicate_daily.sql >/d
 psql -d cc_test -At -c "select 'duplicate active daily items', count(*) from (select 1 from daily_items where active group by person_id, lower(trim(title)) having count(*) > 1) x"
 psql -q -d cc_test -v ON_ERROR_STOP=1 -f supabase/14_work_updates.sql >/dev/null
 psql -q -d cc_test -v ON_ERROR_STOP=1 -f supabase/14_work_updates.sql >/dev/null
+psql -q -d cc_test -v ON_ERROR_STOP=1 -f supabase/15_no_done_notifications.sql >/dev/null
+psql -q -d cc_test -v ON_ERROR_STOP=1 -f supabase/15_no_done_notifications.sql >/dev/null
 psql -d cc_test -At -v ON_ERROR_STOP=1 -f tests/sql/70_updates_test.sql 2>&1 | grep -v "^$"

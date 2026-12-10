@@ -37,12 +37,14 @@ export function renderOverview(el, rerender, params) {
         const d = todayFor(p), st = dayStatus(p, d);
         const mine = S.tasks.filter(t => t.owner_id === p.id && isPending(t));
         const wN = mine.filter(t => statusKey(t) === 'working').length;
-        const fN = S.tasks.filter(t => t.owner_id === p.id && t.status === 'Done' && localDay(t.completed_at) === today()).length;
+        const tasksToday = S.tasks.filter(t => t.owner_id === p.id && (t.status !== 'Done' || localDay(t.completed_at) === today()))
+          .sort((a, b) => (a.status === 'Done') - (b.status === 'Done') || (a.created_at || '').localeCompare(b.created_at || ''));
         const items = dailyItemsOf(p), checks = checksOf(p, d);
         return `<button class="pcard" data-person-view="${p.id}">
-          <div class="row gap">${avatar(p)}<div class="grow"><b>${esc(p.name)}</b><div class="small muted">Extra tasks: ${mine.length - wN} to do · ${wN} in progress${fN ? ` · <span class="green">${fN} finished today</span>` : ''}</div></div>${dayChip(st)}</div>
-          ${st.state === 'work' ? `<div class="mini-bar"><span style="width:${Math.round(100 * st.done / st.total)}%"></span></div>
-            <ul class="mini-list">${items.map(i => { const c = checks.find(x => x.item_id === i.id); return `<li class="${c?.done_at ? 'ok' : c ? 'started' : ''}">${c?.done_at ? '✓' : c ? '▶' : '○'} ${esc(i.title)}</li>`; }).join('')}</ul>` : ''}
+          <div class="row gap">${avatar(p)}<div class="grow"><b>${esc(p.name)}</b><div class="small muted">${st.state === 'work' ? `${st.done} of ${st.total} daily items done` : st.state === 'leave' ? 'On leave today' : st.state === 'off' ? 'Day off' : 'No daily items set'}</div></div>${dayChip(st)}</div>
+          ${st.state === 'work' ? `<div class="mini-bar"><span style="width:${Math.round(100 * st.done / st.total)}%"></span></div>` : ''}
+          <ul class="mini-list">${st.state === 'work' ? items.map(i => { const c = checks.find(x => x.item_id === i.id); return `<li class="${c?.done_at ? 'ok' : c ? 'started' : ''}">${c?.done_at ? '✓' : c ? '▶' : '○'} ${esc(i.title)}</li>`; }).join('') : ''}
+            ${tasksToday.map(t => `<li class="${t.status === 'Done' ? 'ok' : statusKey(t) === 'working' ? 'started' : ''}">${t.status === 'Done' ? '✓' : statusKey(t) === 'working' ? '▶' : '○'} ${esc(t.title)} <span class="mini-tag">${t.status === 'Done' ? 'finished' : t.created_by === t.owner_id ? 'own task' : 'task'}</span></li>`).join('')}</ul>
         </button>`;
       }).join('') || '<p class="empty">No team members yet. Add them under Team.</p>'}</div>
     </section>
