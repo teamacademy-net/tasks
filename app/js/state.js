@@ -57,7 +57,7 @@ export function dayStatus(p, d) {
   if (!isWorkingDay(p, d)) return { state: 'off', done: 0, total: items.length };
   if (!items.length) return { state: 'none', done: 0, total: 0 };
   const ids = new Set(items.map(i => i.id));
-  return { state: 'work', done: checksOf(p, d).filter(c => ids.has(c.item_id)).length, total: items.length };
+  return { state: 'work', done: checksOf(p, d).filter(c => ids.has(c.item_id) && c.done_at).length, total: items.length };
 }
 
 export const unreadCount = () => S.notifications.filter(n => !n.read_at).length;

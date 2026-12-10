@@ -18,3 +18,6 @@ psql -d cc_test -At -v ON_ERROR_STOP=1 -v key="$KEY" -f tests/sql/50_admin_link_
 psql -q -d cc_test -v ON_ERROR_STOP=1 -f supabase/10_notifications_v3.sql >/dev/null
 psql -q -d cc_test -v ON_ERROR_STOP=1 -f supabase/10_notifications_v3.sql >/dev/null
 psql -d cc_test -At -v ON_ERROR_STOP=1 -f tests/sql/60_v3_test.sql 2>&1 | grep -v "^$"
+psql -q -d cc_test -v ON_ERROR_STOP=1 -f supabase/11_daily_start_finish.sql >/dev/null
+psql -q -d cc_test -v ON_ERROR_STOP=1 -f supabase/11_daily_start_finish.sql >/dev/null
+psql -d cc_test -At -v ON_ERROR_STOP=1 -c "insert into daily_checks (item_id, person_id, day) select id, person_id, current_date from daily_items where active limit 1 on conflict do nothing returning 'started row', done_at is null"

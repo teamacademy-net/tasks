@@ -176,22 +176,23 @@ export function openTaskDetail(id) {
   };
 }
 
-// ---------------------------------------------------------------- daily ticks
-export async function toggleDaily(item, p) {
-  const day = todayFor(p);
-  const existing = S.dailyChecks.find(c => c.item_id === item.id && c.day === day);
-  try {
-    if (existing) { await api.remove('check', existing.id); S.dailyChecks = S.dailyChecks.filter(c => c.id !== existing.id); }
-    else { const saved = await api.save('check', { item_id: item.id, person_id: p.id, day }); S.dailyChecks.push(saved); }
-    changed();
-  } catch (err) { toast(err.message, 'err'); }
+// ---------------------------------------------------------------- daily checklist: Start → Finish
+const checkFor = (item, p) => S.dailyChecks.find(c => c.item_id === item.id && c.day === todayFor(p));
+const putCheck = saved => { S.dailyChecks = S.dailyChecks.filter(c => c.id !== saved.id).concat(saved); };
+export async function startDaily(item, p) {
+  if (checkFor(item, p)) return;
+  try { putCheck(await api.save('check', { item_id: item.id, person_id: p.id, day: todayFor(p) })); toast('Started. Finish it when done.'); changed(); }
+  catch (err) { toast(err.message, 'err'); }
 }
-export async function addDailyNote(item, p) {
-  const day = todayFor(p);
-  const c = S.dailyChecks.find(x => x.item_id === item.id && x.day === day); if (!c) return;
-  const r = await askDone(item.title, 'Add a note or proof'); if (!r) return;
-  try {
-    const saved = await api.save('check', { id: c.id, note: r.note ?? c.note, proof: [...(c.proof || []), ...r.proof] });
-    S.dailyChecks = S.dailyChecks.map(x => (x.id === c.id ? saved : x)); toast('Saved'); changed();
-  } catch (err) { toast(err.message, 'err'); }
+export async function finishDaily(item, p) {
+  const r = await askDone(item.title); if (!r) return;
+  const c = checkFor(item, p);
+  const row = { done_at: new Date().toISOString(), note: r.note, proof: [...(c?.proof || []), ...r.proof] };
+  try { putCheck(await api.save('check', c ? { id: c.id, ...row } : { item_id: item.id, person_id: p.id, day: todayFor(p), ...row })); toast('Finished ✓ Well done!'); changed(); }
+  catch (err) { toast(err.message, 'err'); }
+}
+export async function undoDaily(item, p) {
+  const c = checkFor(item, p); if (!c) return;
+  try { putCheck(await api.save('check', { id: c.id, done_at: null })); toast('Moved back to Today'); changed(); }
+  catch (err) { toast(err.message, 'err'); }
 }

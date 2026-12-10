@@ -38,7 +38,7 @@ export function renderOverview(el) {
         return `<button class="pcard" data-person-view="${p.id}">
           <div class="row gap">${avatar(p)}<div class="grow"><b>${esc(p.name)}</b><div class="small muted">${mine.length - wN} to do · ${wN} working on it</div></div>${dayChip(st)}</div>
           ${st.state === 'work' ? `<div class="mini-bar"><span style="width:${Math.round(100 * st.done / st.total)}%"></span></div>
-            <ul class="mini-list">${items.map(i => `<li class="${checks.some(c => c.item_id === i.id) ? 'ok' : ''}">${checks.some(c => c.item_id === i.id) ? '✓' : '○'} ${esc(i.title)}</li>`).join('')}</ul>` : ''}
+            <ul class="mini-list">${items.map(i => { const c = checks.find(x => x.item_id === i.id); return `<li class="${c?.done_at ? 'ok' : c ? 'started' : ''}">${c?.done_at ? '✓' : c ? '▶' : '○'} ${esc(i.title)}</li>`; }).join('')}</ul>` : ''}
         </button>`;
       }).join('') || '<p class="empty">No team members yet. Add them under Team.</p>'}</div>
     </section>
@@ -118,7 +118,7 @@ export function renderHistory(el, rerender, params) {
     <section class="panel flush scroll-x">
       ${people.length ? `<table class="table grid"><thead><tr><th>Day</th>${people.map(p => `<th>${avatar(p, 'sm')} ${esc(p.name)}</th>`).join('')}</tr></thead><tbody>
         ${days.map(d => `<tr><td class="nowrap">${esc(new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }))}</td>
-          ${people.map(p => { const st = dayStatus(p, d); const missed = st.state === 'work' ? dailyItemsOf(p).filter(i => !checksOf(p, d).some(c => c.item_id === i.id)).map(i => i.title) : [];
+          ${people.map(p => { const st = dayStatus(p, d); const missed = st.state === 'work' ? dailyItemsOf(p).filter(i => !checksOf(p, d).some(c => c.item_id === i.id && c.done_at)).map(i => i.title) : [];
             return `<td title="${esc(missed.length ? 'Missed: ' + missed.join(', ') : '')}">${dayChip(st)}${missed.length && missed.length < st.total && d < end ? `<div class="tiny muted">missed: ${esc(missed.join(', '))}</div>` : ''}</td>`; }).join('')}</tr>`).join('')}
       </tbody></table>` : '<p class="empty">No one has daily tasks yet. Set them under Team.</p>'}
     </section>

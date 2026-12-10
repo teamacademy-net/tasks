@@ -75,36 +75,36 @@ async function runAdmin(viewport, tag) {
 // ---------------------------------------------------------------- team member
 async function runMember(viewport, tag) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1 }); watch(page, tag + '-member');
-  await login(page, 'p1'); await page.waitForSelector('.checklist');
+  await login(page, 'p1'); await page.waitForSelector('.today-list');
   await shot(page, `${tag}-member-day`, tag === 'phone');
   const txt = await page.textContent('#view');
   if (await page.$('.nav')) errors.push(tag + ': member sees admin navigation');
   if (txt.includes('Copilot counselling') || txt.includes('Fixture task 3')) errors.push(tag + ": member sees other people's work");
-  // tick a daily item, add note
-  const before = await page.$$eval('.checklist li.ticked', x => x.length);
-  await page.click('.checklist li:not(.ticked) [data-tick]'); await page.waitForTimeout(200);
-  if ((await page.$$eval('.checklist li.ticked', x => x.length)) !== before + 1) errors.push(tag + ': tick did not register');
-  // start a task (To do → Working on it), then finish it with a note + link
-  await page.goto(`${base}/#/?tab=todo`); await page.waitForSelector('[data-start]');
-  const startTitle = await page.$eval('.tcard:has([data-start]) .tt', x => x.textContent);
-  await page.click('.tcard [data-start]'); await page.waitForTimeout(200);
-  await page.goto(`${base}/#/?tab=working`); await page.waitForTimeout(200);
-  if (!(await page.textContent('.tcards')).includes(startTitle)) errors.push(tag + ': started task not under Working on it');
+  if (await page.$('[data-tick], input[type=checkbox]')) errors.push(tag + ': one-click checkbox still on member page');
+  const doneCount = async () => page.$$eval('.today-row.done', x => x.length);
+  // a daily item: Start, then Finish with a note + link
+  const d0 = await doneCount();
+  await page.click('.today-row.todo [data-start^="d:"]'); await page.waitForTimeout(200);
+  if (!(await page.$('.today-row.working [data-finish^="d:"]'))) errors.push(tag + ': daily item did not move to started');
   await shot(page, `${tag}-member-working`, tag === 'phone');
-  await page.click(`.tcard:has-text("${startTitle}") [data-finish]`); await page.waitForSelector('.sheet textarea[name=note]');
+  await page.click('.today-row.working [data-finish^="d:"]'); await page.waitForSelector('.sheet textarea[name=note]');
   await page.fill('.sheet textarea[name=note]', 'Fixture note'); await page.fill('.sheet input[name=url]', 'https://example.test/proof');
   await shot(page, `${tag}-member-done-sheet`); await page.click('.sheet button.primary'); await page.waitForTimeout(300);
-  await page.goto(`${base}/#/?tab=done`); await page.waitForTimeout(200);
-  if (!(await page.textContent('.tcards')).includes(startTitle)) errors.push(tag + ': finished task not visible under Done');
+  if ((await doneCount()) !== d0 + 1) errors.push(tag + ': daily finish not in Done today');
+  // a task: Start, then Finish
+  const tKey = await page.$eval('.today-row.todo [data-start^="t:"]', b => b.dataset.start);
+  await page.click(`[data-start="${tKey}"]`); await page.waitForTimeout(200);
+  await page.click(`[data-finish="${tKey}"]`); await page.waitForSelector('.sheet textarea[name=note]');
+  await page.click('.sheet button.primary'); await page.waitForTimeout(300);
+  if (!(await page.$(`.today-row.done[data-row="${tKey}"]`))) errors.push(tag + ': finished task not visible under Done today');
   await shot(page, `${tag}-member-donetab`, tag === 'phone');
   // add own task
   await page.click('[data-add]'); await page.waitForSelector('.sheet form');
   if (await page.$('.sheet select[name=owner_id]')) errors.push(tag + ': member can assign to others');
   await page.fill('.sheet input[name=title]', 'Self-added fixture'); await page.click('.sheet button.primary'); await page.waitForTimeout(200);
-  await page.goto(`${base}/#/?tab=todo`); await page.waitForTimeout(200);
   if (!(await page.textContent('#view')).includes('Self-added fixture')) errors.push(tag + ': self task missing');
   // open detail + post update
-  await page.click('.tcard .tt >> text=Self-added fixture'); await page.waitForSelector('[data-update-form]');
+  await page.click('.today-row .tt >> text=Self-added fixture'); await page.waitForSelector('[data-update-form]');
   await page.fill('[data-update-form] input', 'Halfway there'); await page.click('[data-update-form] button'); await page.waitForTimeout(200);
   await shot(page, `${tag}-member-detail`); await page.click('.sheet [data-close]');
   // leave toggle
@@ -117,7 +117,7 @@ async function runMember(viewport, tag) {
   await page.goto(`${base}/#/`); await page.waitForTimeout(200);
   // other sections redirect to My day
   await page.goto(`${base}/#/tasks`); await page.waitForTimeout(200);
-  if (!(await page.$('.checklist, .empty'))) errors.push(tag + ': member could open admin page');
+  if (!(await page.$('.today-list, .empty'))) errors.push(tag + ': member could open admin page');
   // waiting screen + sign-up form
   await page.evaluate(() => localStorage.setItem('mock_user', 'new')); await page.reload(); await page.waitForSelector('[data-again]');
   await shot(page, `${tag}-member-waiting`);

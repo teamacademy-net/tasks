@@ -45,6 +45,7 @@ supabase/
   08_open_signup.sql     sign-up without approval
   09_admin_link.sql      private admin link (no sign-in)
   10_notifications_v3.sql  To do/Working/Done, notifications, reminders, delete person
+  11_daily_start_finish.sql  daily items: Start then Finish
 seed/                    blank CSV templates for importing tasks, initiatives and products
 .github/workflows/
   deploy-pages.yml       publishes app/ with the Supabase keys from secrets

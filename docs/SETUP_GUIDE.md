@@ -20,7 +20,7 @@ Each step has three parts: **Do this**, **You'll know it worked when**, and **If
 
 - [ ] Step 1: Create the empty GitHub repository, then tell Claude
 - [ ] Step 2: Create the Supabase project
-- [ ] Step 3: Create the database (10 copy-pastes)
+- [ ] Step 3: Create the database (11 copy-pastes)
 - [ ] Step 4: Copy 3 keys from Supabase
 - [ ] ~~Step 5: e-mail sender~~ (not needed any more)
 - [ ] Step 6: Store the keys in GitHub
@@ -67,9 +67,9 @@ Each step has three parts: **Do this**, **You'll know it worked when**, and **If
 
 ---
 
-## Step 3. Create the database: 10 copy-pastes (10 minutes)
+## Step 3. Create the database: 11 copy-pastes (10 minutes)
 
-You'll copy ten files from GitHub and paste each into Supabase's SQL Editor. "SQL" is just the language the database understands; you don't need to read it.
+You'll copy eleven files from GitHub and paste each into Supabase's SQL Editor. "SQL" is just the language the database understands; you don't need to read it.
 
 **How to copy a file from GitHub:** open the file → top-right of the file there's a 📍 **Copy raw file** icon (two overlapping squares) → click it.
 
@@ -92,8 +92,9 @@ Run these **in this order**, each in a new query:
 | 9 | `supabase/09_admin_link.sql` | Makes **your private admin link**: it opens the admin portal with no sign-in. The result box shows the link: copy it, open it once, and bookmark it. Keep it private, because anyone with it is admin. Lost it, or shared it by mistake? Run this file again; you get a new link and the old one stops working. | A row with *YOUR ADMIN LINK* |
 
 | 10 | `supabase/10_notifications_v3.sql` | Version 3: To do → Working on it → Done, no deadlines, **in-app notifications and reminders**, and **Delete person**. It also moves the 24 weekly responsibilities into each person's daily checklist. | *Success. No rows returned* |
+| 11 | `supabase/11_daily_start_finish.sql` | Daily checklist items get **▶ Start → ✓ Finish** like tasks (no more one-click ticks). | *Success. No rows returned* |
 
-**Already set up before 9 Dec?** Run only the files you haven't run yet: 05 (if not done), then 06, 07, 08, 09 and 10.
+**Already set up before 9 Dec?** Run only the files you haven't run yet: 05 (if not done), then 06, 07, 08, 09, 10 and 11.
 
 **If it goes wrong**
 - *Red error that mentions "already exists"*: harmless. Every file can safely be run again.
@@ -198,10 +199,10 @@ In Supabase, left sidebar 📍 **Authentication**:
 4. They stay signed in on that phone or computer. They only sign in again if they tap **Sign out** or clear the browser.
 
 **What each person sees**
-- **Team member**: one page.
-  - **Today's checklist**: their daily ops items. Tick each one, optionally with a note or proof.
-  - **My tasks**: three tabs, **To do / Working on it / Done**. One button per task: **▶ Start**, then **✓ Finish** (optional note, file or link as proof). Finished tasks stay under **Done**.
-  - **＋ Add task**, **On leave today**, and the 🔔 bell for their notifications. They never see anyone else.
+- **Team member**: one page, **Today**.
+  - One list with everything for today: their **daily ops items** (tagged DAILY, fresh every working day) and their **open tasks** (tagged TASK, they stay until finished).
+  - Every item has the same two buttons: **▶ Start**, then **✓ Finish** (optional note, file or link as proof). Finished items move to **Done today**; older finished tasks are under **Finished earlier**.
+  - **＋ Add task** for extra work, **On leave today**, and the 🔔 bell. They never see anyone else.
 - **You (Admin)**:
   - **Overview**: one card per person with today's checklist progress and their open tasks, plus everything finished today.
   - **Tasks**: all one-time tasks (To do / Working on it / Done), filter by person, Excel import and export, **＋ Assign task**.

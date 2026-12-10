@@ -189,3 +189,22 @@ a.stat:hover { border-color: #CBD3DC; }
 .pill-todo{background:#EEF2F6;color:#51637A}
 .pill-working{background:var(--amber-soft);color:var(--amber)}
 @media (max-width:600px){.howto{flex-wrap:nowrap;gap:6px}.howto li{flex:1 1 0;padding:7px 8px;font-size:.74rem;gap:6px}.howto b{width:18px;height:18px;font-size:.7rem}.topbar .row.gap{gap:12px}}
+/* v3.1: single Today list */
+.today-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.today-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.today-row[data-row^="t:"]{cursor:pointer}
+.today-row .tt{font-weight:600;color:var(--navy)}
+.today-row .tm{font-size:.8rem;margin-top:3px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.today-row.working{border-color:#F0C36D;background:#FFFBF2}
+.today-row.done .tt{color:#5B6B7F;text-decoration:line-through;text-decoration-color:#B8C4D2}
+.state-dot{width:26px;height:26px;border-radius:50%;border:2px solid #C9D3DF;display:grid;place-items:center;flex:none;font-size:.8rem;font-weight:700;color:#fff}
+.today-row.working .state-dot{border-color:var(--amber);color:var(--amber)}
+.today-row.done .state-dot{background:var(--green);border-color:var(--green)}
+.tag{font-size:.7rem;font-weight:700;padding:1px 7px;border-radius:999px;text-transform:uppercase;letter-spacing:.03em}
+.tag-daily{background:var(--teal-soft);color:var(--teal)}
+.tag-task{background:#EEF0FB;color:#4B57A8}
+.day-note{margin:0 0 10px}
+.panel-head .btn.small{margin-left:auto}
+.panel-head .progress-pill{margin-left:8px}
+.mini-list li.started{color:var(--amber)}
+.topbar button,.topbar a{white-space:nowrap}
