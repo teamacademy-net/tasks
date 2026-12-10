@@ -21,6 +21,8 @@ export function ymd(d) {
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
 }
 export function today() { return ymd(new Date()); }
+/** The local calendar day (YYYY-MM-DD) of a database timestamp, so late-evening work counts as today. */
+export const localDay = iso => (iso ? ymd(new Date(iso)) : '');
 export function parseYmd(s) {
   if (!s) return null;
   const [y, m, d] = s.slice(0, 10).split('-').map(Number);

@@ -3,7 +3,7 @@
 // and the person's open one-time tasks (stay until finished). Every item: ▶ Start, then ✓ Finish.
 import { S, todayFor, dayStatus, dailyItemsOf, checksOf, onLeave, isWorkingDay, personName } from '../state.js';
 import { api } from '../api.js';
-import { esc, toast, fmtDate, $, $$ } from '../util.js';
+import { esc, toast, fmtDate, localDay, $, $$ } from '../util.js';
 import { latestUpdate, statusKey, openDays, markDone, startTask, reopen, openTaskForm, openTaskDetail, startDaily, finishDaily, undoDaily, changed, proofList, bindProof } from '../work.js';
 
 
@@ -17,8 +17,8 @@ export function renderMyTasks(el) {
   const check = i => checks.find(c => c.item_id === i.id);
   const mine = S.tasks.filter(t => t.owner_id === me?.id);
   const open = mine.filter(t => t.status !== 'Done').sort((a, b) => (statusKey(b) === 'working') - (statusKey(a) === 'working') || (a.created_at || '').localeCompare(b.created_at || ''));
-  const doneTasksToday = mine.filter(t => t.status === 'Done' && (t.completed_at || '').slice(0, 10) === day);
-  const doneEarlier = mine.filter(t => t.status === 'Done' && (t.completed_at || '').slice(0, 10) !== day)
+  const doneTasksToday = mine.filter(t => t.status === 'Done' && localDay(t.completed_at) === day);
+  const doneEarlier = mine.filter(t => t.status === 'Done' && localDay(t.completed_at) !== day)
     .sort((a, b) => (b.completed_at || '').localeCompare(a.completed_at || '')).slice(0, 30);
 
   // one row shape for everything (daily items and tasks look the same)

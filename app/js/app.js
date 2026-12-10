@@ -85,12 +85,17 @@ window.addEventListener('hashchange', () => { closeAllSheets(); render(); });
 window.addEventListener('cc:changed', render);
 
 // Refresh data when the app comes back to the foreground (phones keep tabs alive for days)
+// …and every minute while the app is open, so the admin sees finished work and updates without reloading.
 let lastLoad = Date.now();
-document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState === 'visible' && S.me && Date.now() - lastLoad > 60000) {
-    try { await loadAll(); lastLoad = Date.now(); if (!document.querySelector('.sheet-wrap')) render(); } catch { /* offline */ }
-  }
-});
+async function refresh(force) {
+  if (!S.me || document.visibilityState !== 'visible' || refresh.busy) return;
+  if (!force && Date.now() - lastLoad < 55000) return;
+  refresh.busy = true;
+  try { await loadAll(); lastLoad = Date.now(); if (!document.querySelector('.sheet-wrap')) render(); } catch { /* offline */ } finally { refresh.busy = false; }
+}
+document.addEventListener('visibilitychange', () => refresh());
+setInterval(() => refresh(), 60000);
+window.addEventListener('cc:refresh', () => refresh(true));
 
 // ---------------------------------------------------------------- sign-in
 function loginScreen(msg = '', mode = 'signin') {

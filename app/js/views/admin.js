@@ -1,6 +1,6 @@
 // Admin pages: Overview (team at a glance), Tasks (To do / Working on it / Done), Daily history.
 import { S, isAdmin, person, personName, domain, todayFor, dayStatus, dailyItemsOf, checksOf, ymdIn, isWorkingDay } from '../state.js';
-import { esc, fmtDate, fmtDateTime, today, $, $$ } from '../util.js';
+import { esc, fmtDate, fmtDateTime, today, localDay, $, $$ } from '../util.js';
 import { isPending, dueText, avatar, openTaskForm, openTaskDetail, proofList, bindProof, statusKey, STATUS_LABEL, openDays } from '../work.js';
 import { exportRows } from '../importExport.js';
 
@@ -17,29 +17,30 @@ export function renderOverview(el, rerender, params) {
   const people = team();
   const todo = S.tasks.filter(t => statusKey(t) === 'todo');
   const working = S.tasks.filter(t => statusKey(t) === 'working');
-  const doneToday = S.tasks.filter(t => t.status === 'Done' && (t.completed_at || '').slice(0, 10) === today());
+  const doneToday = S.tasks.filter(t => t.status === 'Done' && localDay(t.completed_at) === today());
   const atWork = people.map(p => ({ p, st: dayStatus(p, todayFor(p)) })).filter(x => x.st.state === 'work');
   const dailyDone = atWork.reduce((s, x) => s + x.st.done, 0), dailyTotal = atWork.reduce((s, x) => s + x.st.total, 0);
 
   el.innerHTML = `
     <header class="page-head"><div><h1>Overview</h1><p class="sub">${esc(new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</p></div>
-      ${isAdmin() ? '<button class="btn primary" data-assign>＋ Assign task</button>' : ''}</header>
+      <div class="row gap"><button class="btn ghost" data-refresh title="Load the latest">↻ Refresh</button>${isAdmin() ? '<button class="btn primary" data-assign>＋ Assign task</button>' : ''}</div></header>
     <div class="stats">
       <div class="stat"><b>${dailyTotal ? Math.round(100 * dailyDone / dailyTotal) : 0}%</b><span>Checklists done today<br><small>${dailyDone} of ${dailyTotal} items</small></span></div>
       <a class="stat" href="#/tasks?show=todo"><b>${todo.length}</b><span>Tasks to do</span></a>
       <a class="stat" href="#/tasks?show=working"><b>${working.length}</b><span>Working on it</span></a>
       <a class="stat good" href="#/tasks?show=done"><b>${doneToday.length}</b><span>Finished today</span></a>
     </div>
-    <div class="tabs ov-tabs"><a class="${view === 'team' ? 'on' : ''}" href="#/">Team today</a><a class="${view === 'updates' ? 'on' : ''}" href="#/?view=updates">Updates <span class="count">${S.updates.filter(u => u.created_at.slice(0, 10) === today()).length}</span></a></div>
+    <div class="tabs ov-tabs"><a class="${view === 'team' ? 'on' : ''}" href="#/">Team today</a><a class="${view === 'updates' ? 'on' : ''}" href="#/?view=updates">Updates <span class="count">${S.updates.filter(u => localDay(u.created_at) === today()).length}</span></a></div>
     ${view === 'updates' ? updatesFeed(params) : `
     <section class="panel"><div class="panel-head"><h2>Team today</h2><a class="small" href="#/history">Daily history →</a></div>
       <div class="people-grid">${people.map(p => {
         const d = todayFor(p), st = dayStatus(p, d);
         const mine = S.tasks.filter(t => t.owner_id === p.id && isPending(t));
         const wN = mine.filter(t => statusKey(t) === 'working').length;
+        const fN = S.tasks.filter(t => t.owner_id === p.id && t.status === 'Done' && localDay(t.completed_at) === today()).length;
         const items = dailyItemsOf(p), checks = checksOf(p, d);
         return `<button class="pcard" data-person-view="${p.id}">
-          <div class="row gap">${avatar(p)}<div class="grow"><b>${esc(p.name)}</b><div class="small muted">Extra tasks: ${mine.length - wN} to do · ${wN} in progress</div></div>${dayChip(st)}</div>
+          <div class="row gap">${avatar(p)}<div class="grow"><b>${esc(p.name)}</b><div class="small muted">Extra tasks: ${mine.length - wN} to do · ${wN} in progress${fN ? ` · <span class="green">${fN} finished today</span>` : ''}</div></div>${dayChip(st)}</div>
           ${st.state === 'work' ? `<div class="mini-bar"><span style="width:${Math.round(100 * st.done / st.total)}%"></span></div>
             <ul class="mini-list">${items.map(i => { const c = checks.find(x => x.item_id === i.id); return `<li class="${c?.done_at ? 'ok' : c ? 'started' : ''}">${c?.done_at ? '✓' : c ? '▶' : '○'} ${esc(i.title)}</li>`; }).join('')}</ul>` : ''}
         </button>`;
@@ -50,6 +51,7 @@ export function renderOverview(el, rerender, params) {
   const uw = $('[data-upd-who]', el); if (uw) uw.onchange = () => (location.hash = '#/?view=updates' + (uw.value ? '&who=' + uw.value : ''));
   bindProof(el);
   const as = $('[data-assign]', el); if (as) as.onclick = () => openTaskForm();
+  const rf = $('[data-refresh]', el); if (rf) rf.onclick = () => window.dispatchEvent(new Event('cc:refresh'));
   $$('[data-person-view]', el).forEach(b => b.onclick = () => (location.hash = `#/tasks?who=${b.dataset.personView}`));
   $$('[data-open]', el).forEach(r => r.onclick = e => { if (!e.target.closest('a,button.link')) openTaskDetail(r.dataset.open); });
 }
@@ -63,7 +65,7 @@ function updatesFeed(params) {
   return `<section class="panel">
     <div class="panel-head"><h2>Updates</h2><select data-upd-who aria-label="Person"><option value="">Everyone</option>${team().map(x => `<option value="${x.id}" ${x.id === who ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
     <p class="small muted">What people wrote when they pressed Finish: progress updates on work that's still going on, and notes when they finished.</p>
-    ${list.length ? `<ul class="upd-feed">${list.map(u => { const d = u.created_at.slice(0, 10); const head = d !== last ? `<li class="upd-day">${esc(dayLabel(d))}</li>` : ''; last = d;
+    ${list.length ? `<ul class="upd-feed">${list.map(u => { const d = localDay(u.created_at); const head = d !== last ? `<li class="upd-day">${esc(dayLabel(d))}</li>` : ''; last = d;
       return head + `<li class="upd" ${u.task_id ? `data-open="${u.task_id}"` : ''}>${avatar(person(u.person_id), 'sm')}
         <div class="grow"><div><b>${esc(personName(u.person_id))}</b> <span class="muted">·</span> ${esc(u.title)} <span class="pill ${u.finished ? 'pill-done' : 'pill-working'}">${u.finished ? 'Finished' : 'In progress'}</span></div>
           ${u.body ? `<div class="upd-text">${esc(u.body)}</div>` : ''}${proofList(u.proof)}</div>

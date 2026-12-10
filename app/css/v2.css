@@ -251,3 +251,4 @@ a.stat:hover { border-color: #CBD3DC; }
 .upd[data-open]{cursor:pointer}
 .upd-text{margin-top:4px;white-space:pre-wrap;color:#24364B}
 .upd .pill{margin-left:6px;font-size:.7rem}
+.green{color:var(--green)}
