@@ -4,7 +4,7 @@
 import { S, todayFor, dayStatus, dailyItemsOf, checksOf, onLeave, isWorkingDay, personName } from '../state.js';
 import { api } from '../api.js';
 import { esc, toast, fmtDate, $, $$ } from '../util.js';
-import { statusKey, openDays, markDone, startTask, reopen, openTaskForm, openTaskDetail, startDaily, finishDaily, undoDaily, changed, proofList, bindProof } from '../work.js';
+import { latestUpdate, statusKey, openDays, markDone, startTask, reopen, openTaskForm, openTaskDetail, startDaily, finishDaily, undoDaily, changed, proofList, bindProof } from '../work.js';
 
 
 export function renderMyTasks(el) {
@@ -34,10 +34,11 @@ export function renderMyTasks(el) {
 
   const hm = iso => (iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '');
   const dailyRow = i => { const c = check(i); return { key: 'd:' + i.id, title: i.title, state: c?.done_at ? 'done' : c ? 'working' : 'todo',
-    sub: c?.done_at ? `Finished ${hm(c.done_at)}` : c ? `In progress since ${hm(c.started_at || c.created_at)}` : '', note: c?.note, proof: c?.proof }; };
+    sub: c?.done_at ? `Finished ${hm(c.done_at)}` : c ? `In progress since ${hm(c.started_at || c.created_at)}` : '',
+    note: c?.done_at ? c?.note : c ? latestUpdate(i.id, day)?.body : '', proof: c?.done_at ? c?.proof : [] }; };
   const taskRow = t => { const from = t.created_by && t.created_by !== t.owner_id ? `From ${personName(t.created_by)}` : '';
     const when = t.status === 'Done' ? `Finished ${hm(t.completed_at)}` : statusKey(t) === 'working' ? 'In progress' : openDays(t) >= 3 ? `Open for ${openDays(t)} days` : '';
-    return { key: 't:' + t.id, title: t.title, state: statusKey(t), sub: [when, from].filter(Boolean).join(' · '), note: t.done_note, proof: t.status === 'Done' ? t.proof : [] }; };
+    return { key: 't:' + t.id, title: t.title, state: statusKey(t), sub: [when, from].filter(Boolean).join(' · '), note: t.status === 'Done' ? t.done_note : latestUpdate(t.id)?.body, proof: t.status === 'Done' ? t.proof : [] }; };
 
   const todo = [...items.filter(i => !check(i)?.done_at).map(dailyRow), ...open.map(taskRow)]
     .sort((a, b) => (b.state === 'working') - (a.state === 'working'));
@@ -60,7 +61,7 @@ export function renderMyTasks(el) {
 
     ${total ? `<section class="w-progress"><div class="row between"><b>${done.length} of ${total} done today</b><span class="muted small">${pct}%</span></div>
       <div class="w-bar"><span style="width:${pct}%"></span></div>
-      <p class="small muted">Press <b>Start</b> when you begin a piece of work and <b>Finish</b> when it's done.</p></section>` : ''}
+      <p class="small muted">Press <b>Start</b> when you begin. Press <b>Finish</b> to mark it done, or to post an update if it's still going on.</p></section>` : ''}
 
     <section class="panel">
       <div class="panel-head"><h2>To do</h2><button class="btn primary small" data-add>＋ Add task</button></div>

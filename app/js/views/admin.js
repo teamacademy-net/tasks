@@ -12,7 +12,8 @@ const dayChip = st => st.state === 'leave' ? '<span class="chip-s leave">On leav
   : `<span class="chip-s ${st.done === st.total ? 'ok' : st.done ? 'part' : 'zero'}">${st.done}/${st.total} daily work</span>`;
 
 // ---------------------------------------------------------------- Today
-export function renderOverview(el) {
+export function renderOverview(el, rerender, params) {
+  const view = params?.get('view') === 'updates' ? 'updates' : 'team';
   const people = team();
   const todo = S.tasks.filter(t => statusKey(t) === 'todo');
   const working = S.tasks.filter(t => statusKey(t) === 'working');
@@ -29,6 +30,8 @@ export function renderOverview(el) {
       <a class="stat" href="#/tasks?show=working"><b>${working.length}</b><span>Working on it</span></a>
       <a class="stat good" href="#/tasks?show=done"><b>${doneToday.length}</b><span>Finished today</span></a>
     </div>
+    <div class="tabs ov-tabs"><a class="${view === 'team' ? 'on' : ''}" href="#/">Team today</a><a class="${view === 'updates' ? 'on' : ''}" href="#/?view=updates">Updates <span class="count">${S.updates.filter(u => u.created_at.slice(0, 10) === today()).length}</span></a></div>
+    ${view === 'updates' ? updatesFeed(params) : `
     <section class="panel"><div class="panel-head"><h2>Team today</h2><a class="small" href="#/history">Daily history →</a></div>
       <div class="people-grid">${people.map(p => {
         const d = todayFor(p), st = dayStatus(p, d);
@@ -43,11 +46,30 @@ export function renderOverview(el) {
       }).join('') || '<p class="empty">No team members yet. Add them under Team.</p>'}</div>
     </section>
     <section class="panel"><div class="panel-head"><h2>Finished today</h2></div>
-      ${doneToday.length ? `<ul class="tlist">${doneToday.map(doneRow).join('')}</ul>` : '<p class="empty">Nothing finished yet today.</p>'}</section>`;
+      ${doneToday.length ? `<ul class="tlist">${doneToday.map(doneRow).join('')}</ul>` : '<p class="empty">Nothing finished yet today.</p>'}</section>`}`;
+  const uw = $('[data-upd-who]', el); if (uw) uw.onchange = () => (location.hash = '#/?view=updates' + (uw.value ? '&who=' + uw.value : ''));
   bindProof(el);
   const as = $('[data-assign]', el); if (as) as.onclick = () => openTaskForm();
   $$('[data-person-view]', el).forEach(b => b.onclick = () => (location.hash = `#/tasks?who=${b.dataset.personView}`));
   $$('[data-open]', el).forEach(r => r.onclick = e => { if (!e.target.closest('a,button.link')) openTaskDetail(r.dataset.open); });
+}
+
+// Progress updates and completion notes from everyone, newest first.
+function updatesFeed(params) {
+  const who = params?.get('who') || '';
+  const list = S.updates.filter(u => !who || u.person_id === who);
+  const dayLabel = d => d === today() ? 'Today' : new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  let last = '';
+  return `<section class="panel">
+    <div class="panel-head"><h2>Updates</h2><select data-upd-who aria-label="Person"><option value="">Everyone</option>${team().map(x => `<option value="${x.id}" ${x.id === who ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+    <p class="small muted">What people wrote when they pressed Finish: progress updates on work that's still going on, and notes when they finished.</p>
+    ${list.length ? `<ul class="upd-feed">${list.map(u => { const d = u.created_at.slice(0, 10); const head = d !== last ? `<li class="upd-day">${esc(dayLabel(d))}</li>` : ''; last = d;
+      return head + `<li class="upd" ${u.task_id ? `data-open="${u.task_id}"` : ''}>${avatar(person(u.person_id), 'sm')}
+        <div class="grow"><div><b>${esc(personName(u.person_id))}</b> <span class="muted">·</span> ${esc(u.title)} <span class="pill ${u.finished ? 'pill-done' : 'pill-working'}">${u.finished ? 'Finished' : 'In progress'}</span></div>
+          ${u.body ? `<div class="upd-text">${esc(u.body)}</div>` : ''}${proofList(u.proof)}</div>
+        <span class="small muted nowrap">${esc(new Date(u.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }))}</span></li>`; }).join('')}</ul>`
+      : '<p class="empty">No updates yet. They appear here when someone presses Finish and writes what they did.</p>'}
+  </section>`;
 }
 
 const doneRow = t => `<li class="trow" data-open="${t.id}">${avatar(person(t.owner_id), 'sm')}

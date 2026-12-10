@@ -95,6 +95,7 @@ Run these **in this order**, each in a new query:
 | 11 | `supabase/11_daily_start_finish.sql` | Daily checklist items get **▶ Start → ✓ Finish** like tasks (no more one-click ticks). | *Success. No rows returned* |
 | 12 | `12_daily_checklists.sql` (in the project files, not on GitHub) | Loads everyone's daily checklist. | A table of people and their items |
 | 13 | `supabase/13_fix_duplicate_daily.sql` | Removes duplicate daily items (e.g. PPTs twice) and blocks duplicates in future. | A table of people and item counts |
+| 14 | `supabase/14_work_updates.sql` | **Progress updates**: Finish offers *Save update · still in progress* or *Mark as done*. You see everything people write under **Overview → Updates**. | *Success. No rows returned* |
 
 **Already set up before 9 Dec?** Run only the files you haven't run yet: 05 (if not done), then 06, 07, 08, 09, 10 and 11.
 

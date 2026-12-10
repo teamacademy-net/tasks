@@ -240,3 +240,14 @@ a.stat:hover { border-color: #CBD3DC; }
 .w-earlier summary{cursor:pointer;list-style:none}
 /* admin team cards: top-aligned content */
 .pcard{align-content:start;align-items:start}
+/* v3.3: finish choice + updates feed */
+.finish-choice{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.finish-choice .btn{flex:1 1 200px}
+.ov-tabs{margin:0 0 12px}
+.upd-feed{list-style:none;margin:0;padding:0}
+.upd-day{font-size:.78rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:14px 0 6px}
+.upd{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line-2)}
+.upd-day + .upd{border-top:0}
+.upd[data-open]{cursor:pointer}
+.upd-text{margin-top:4px;white-space:pre-wrap;color:#24364B}
+.upd .pill{margin-left:6px;font-size:.7rem}

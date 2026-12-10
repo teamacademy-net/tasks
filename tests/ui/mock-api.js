@@ -19,6 +19,11 @@
   };
   const addStages = (p, doneN = 0, extra = {}) => { tplNames.forEach((name, i) => productStages.push({ id: uid(), product_id: p.id, name, sort: i + 1, status: i < doneN ? 'Done' : i === doneN ? 'In progress' : 'Not started', evidence: [], ...(extra[i + 1] || {}) })); recompute(p); };
   const ago = h => new Date(Date.now() - h * 36e5).toISOString();
+  const updates = [
+    { id: 'u1', person_id: 'p2', task_id: null, item_id: null, title: 'Copilot counselling calls', body: '42 calls taken, 23 connected. Details shared with interested aspirants.', proof: [], finished: false, created_at: ago(1) },
+    { id: 'u2', person_id: 'p1', task_id: null, item_id: null, title: 'Website dev phase 1', body: 'Search feature added', proof: [{ label: 'staging link', url: 'https://example.test/staging' }], finished: false, created_at: ago(3) },
+    { id: 'u3', person_id: 'p2', task_id: null, item_id: null, title: 'Upload PMP mock test', body: 'Uploaded to LMS', proof: [], finished: true, created_at: ago(27) },
+  ];
   const notes = [
     { id: 'n1', person_id: 'p1', task_id: null, kind: 'assigned', body: 'New task from Dinesh: Fixture task one', created_at: ago(2), read_at: null },
     { id: 'n2', person_id: 'p1', task_id: null, kind: 'open3', body: 'Reminder: "Fixture task two" has been open for 3 days.', created_at: ago(30), read_at: null },
@@ -71,6 +76,8 @@
     async rejectAccess(uid) { accessRequests.find(x => x.user_id === uid).status = 'rejected'; },
     loadAll: async () => ({ domains, categories: cats, stageTemplates: db.stage_templates, people: db.people, initiatives: db.initiatives, tasks: db.tasks, products: db.products.map(p => ({ ...p })), templates: db.task_templates, productStages: db.product_stages.map(s => ({ ...s })), candidates: db.catalogue_candidates.map(c => ({ ...c })), dailyItems: db.daily_items.map(x => ({ ...x })), dailyChecks: db.daily_checks.map(x => ({ ...x })), leaveDays: [...leaveDays] }),
     // notifications (fixtures for screenshots)
+    updates: async () => updates.map(u => ({ ...u })),
+    addUpdate: async row => { const u = { id: uid(), person_id: localStorage.getItem('mock_user') || 'p0', created_at: new Date().toISOString(), ...row }; updates.unshift(u); return { ...u }; },
     refreshNotifications: async () => 0,
     notifications: async () => notes.filter(n => n.person_id === (localStorage.getItem('mock_user') || 'p0')).map(n => ({ ...n })),
     markNotificationsRead: async ids => { notes.forEach(n => { if (!ids || ids.includes(n.id)) n.read_at = new Date().toISOString(); }); return []; },

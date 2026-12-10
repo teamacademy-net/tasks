@@ -6,14 +6,15 @@ export const S = {
   domains: [], categories: [], people: [],
   initiatives: [], tasks: [], products: [], templates: [],
   productStages: [], stageTemplates: [], candidates: [], accessRequests: [],
-  dailyItems: [], dailyChecks: [], leaveDays: [], notifications: [],
+  dailyItems: [], dailyChecks: [], leaveDays: [], notifications: [], updates: [],
   filters: JSON.parse(localStorage.getItem('cc_filters') || '{"domain":"","owner":"","priority":""}'),
 };
 
 export async function loadAll() {
   await api.refreshNotifications?.().catch(() => null);   // creates any reminders that are due
-  const [all, notes] = await Promise.all([api.loadAll(), api.notifications ? api.notifications().catch(() => []) : []]);
-  Object.assign(S, all, { notifications: notes });
+  const [all, notes, updates] = await Promise.all([api.loadAll(), api.notifications ? api.notifications().catch(() => []) : [],
+    api.updates ? api.updates().catch(() => []) : []]);
+  Object.assign(S, all, { notifications: notes, updates });
   S.accessRequests = S.me?.role === 'admin' ? await api.accessRequests().catch(() => []) : [];
   linkStages();
 }

@@ -52,6 +52,9 @@ async function runAdmin(viewport, tag) {
   if (!(await page.$$eval('[data-items] input', xs => xs.map(x => x.value))).includes('Fixture daily item')) errors.push(tag + ': daily item not added');
   await shot(page, `${tag}-person-setup`);
   await page.click('.sheet [data-close]');
+  // updates tab on the overview
+  await page.goto(`${base}/#/?view=updates`); await page.waitForSelector('.upd-feed'); await shot(page, `${tag}-updates`, tag === 'phone');
+  if (!(await page.textContent('.upd-feed')).includes('42 calls taken')) errors.push(tag + ': updates feed missing');
   // notifications: badge, mark all read
   if (!(await page.$('[data-note-badge]:not([hidden])'))) errors.push(tag + ': no unread badge');
   await page.goto(`${base}/#/notifications`); await page.waitForSelector('.notes-list'); await page.click('[data-read-all]'); await page.waitForTimeout(200);
@@ -91,6 +94,13 @@ async function runMember(viewport, tag) {
   await page.fill('.sheet textarea[name=note]', 'Fixture note'); await page.fill('.sheet input[name=url]', 'https://example.test/proof');
   await shot(page, `${tag}-member-done-sheet`); await page.click('.sheet button.primary'); await page.waitForTimeout(300);
   if ((await doneCount()) !== d0 + 1) errors.push(tag + ': daily finish not in Done today');
+  // a task: Start, post a progress update (stays in progress), then Finish
+  const uKey = await page.$eval('.w-row.todo [data-start^="t:"]', b => b.dataset.start);
+  await page.click(`[data-start="${uKey}"]`); await page.waitForTimeout(200);
+  await page.click(`[data-finish="${uKey}"]`); await page.waitForSelector('.sheet [data-update]');
+  await page.fill('.sheet textarea[name=note]', '12 calls taken so far'); await page.click('.sheet [data-update]'); await page.waitForTimeout(300);
+  if (!(await page.$(`.w-row.working[data-row="${uKey}"]`))) errors.push(tag + ': update did not keep task in progress');
+  if (!(await page.textContent(`[data-row="${uKey}"]`)).includes('12 calls taken')) errors.push(tag + ': update text not shown on the row');
   // a task: Start, then Finish
   const tKey = await page.$eval('.w-row.todo [data-start^="t:"]', b => b.dataset.start);
   await page.click(`[data-start="${tKey}"]`); await page.waitForTimeout(200);

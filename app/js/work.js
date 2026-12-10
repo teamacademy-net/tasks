@@ -38,50 +38,71 @@ export function bindProof(el) {
   });
 }
 
-/** Sheet asking for an optional note + optional file/link. Resolves { note, proof } or null if cancelled. */
-export function askDone(title, heading = 'Finish this task') {
+/** Finish sheet: optional note + optional file/link, then either
+ *  "✓ Mark as done" or "Save update – still in progress".
+ *  Resolves { note, proof, done } or null if cancelled. */
+export function askDone(title, heading = 'Finish or post an update') {
   return new Promise(resolve => {
     let settled = false;
     const s = openSheet(heading, `
       <form class="form">
         <p class="strong">${esc(title)}</p>
-        <label>Note <span class="muted">(optional)</span><textarea name="note" rows="2" maxlength="1000" placeholder="e.g. Sent to the client, 3 videos uploaded"></textarea></label>
+        <label>What did you do? <span class="muted">(optional)</span><textarea name="note" rows="3" maxlength="1000" placeholder="e.g. 42 calls taken, 23 connected · Search feature added · Sent to the client"></textarea></label>
         <div class="proof-pick">
           <span class="label">Proof <span class="muted">(optional)</span></span>
           <label class="btn ghost small file-btn">📎 Attach a file<input type="file" name="file" accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" hidden></label>
           <span class="small muted" data-file-name></span>
           <input type="url" name="url" placeholder="or paste a link (Drive, OneDrive…)">
         </div>
-        <div class="row gap end"><button type="button" class="btn ghost" data-cancel>Cancel</button><button class="btn primary">✓ Finish</button></div>
+        <div class="finish-choice">
+          <button type="submit" class="btn ghost" value="update" data-update>Save update · still in progress</button>
+          <button type="submit" class="btn primary" value="done">✓ Mark as done</button>
+        </div>
       </form>`, { onClose: () => { if (!settled) resolve(null); } });
     const f = $('form', s.body);
+    let choice = 'done';
+    $$('button[type=submit]', f).forEach(b => b.onclick = () => { choice = b.value; });
     f.file.onchange = () => { const x = f.file.files[0]; $('[data-file-name]', s.body).textContent = x ? `${x.name} (${Math.round(x.size / 1024)} KB)` : ''; };
-    $('[data-cancel]', s.body).onclick = () => s.close();
     f.onsubmit = async e => {
       e.preventDefault();
+      if (choice === 'update' && !f.note.value.trim() && !f.file.files[0] && !f.url.value.trim()) return toast('Write what you did so far', 'err');
       const proof = [];
       const file = f.file.files[0];
       try {
         if (file) {
           if (file.size > 10 * 1024 * 1024) return toast('That file is over 10 MB. Share it as a link instead.', 'err');
-          f.querySelector('button.primary').disabled = true;
+          $$('button', f).forEach(b => (b.disabled = true));
           proof.push(await api.uploadProof(S.me.id, file));
         }
         const url = f.url.value.trim();
         if (url) { if (!safeUrl(url)) return toast('Links must start with https://', 'err'); proof.push({ label: url.replace(/^https?:\/\//, '').slice(0, 60), url }); }
-      } catch (err) { f.querySelector('button.primary').disabled = false; return toast('Upload failed: ' + err.message, 'err'); }
+      } catch (err) { $$('button', f).forEach(b => (b.disabled = false)); return toast('Upload failed: ' + err.message, 'err'); }
       settled = true; s.close();
-      resolve({ note: f.note.value.trim() || null, proof });
+      resolve({ note: f.note.value.trim() || null, proof, done: choice !== 'update' });
     };
   });
 }
+
+/** Save a progress / completion note to the Updates feed (ignored if the table isn't there yet). */
+async function logUpdate(row, r) {
+  if (!r.note && !r.proof.length) return;
+  try { const u = await api.addUpdate({ ...row, body: r.note, proof: r.proof, finished: r.done }); if (u) S.updates.unshift(u); } catch { /* 14_work_updates.sql not run yet */ }
+}
+export const latestUpdate = (key, since) => S.updates.find(u => (u.task_id === key || u.item_id === key) && (!since || u.created_at >= since));
 
 // ---------------------------------------------------------------- one-time tasks
 export async function markDone(t) {
   const r = await askDone(t.title); if (!r) return;
   try {
-    const saved = await api.save('task', { id: t.id, status: 'Done', done_note: r.note, proof: r.proof });
-    upsertLocal('tasks', saved); toast('Finished ✓ Well done!'); changed();
+    if (r.done) {
+      const saved = await api.save('task', { id: t.id, status: 'Done', done_note: r.note, proof: r.proof });
+      upsertLocal('tasks', saved); toast('Finished ✓ Well done!');
+    } else {
+      if (t.status !== 'In progress') upsertLocal('tasks', await api.save('task', { id: t.id, status: 'In progress' }));
+      toast('Update saved. Still in progress.');
+    }
+    await logUpdate({ task_id: t.id, title: t.title }, r);
+    changed();
   } catch (err) { toast(err.message, 'err'); }
 }
 export async function startTask(t) {
@@ -187,9 +208,12 @@ export async function startDaily(item, p) {
 export async function finishDaily(item, p) {
   const r = await askDone(item.title); if (!r) return;
   const c = checkFor(item, p);
-  const row = { done_at: new Date().toISOString(), note: r.note, proof: [...(c?.proof || []), ...r.proof] };
-  try { putCheck(await api.save('check', c ? { id: c.id, ...row } : { item_id: item.id, person_id: p.id, day: todayFor(p), ...row })); toast('Finished ✓ Well done!'); changed(); }
-  catch (err) { toast(err.message, 'err'); }
+  const row = r.done ? { done_at: new Date().toISOString(), note: r.note, proof: [...(c?.proof || []), ...r.proof] } : {};
+  try {
+    if (r.done || !c) putCheck(await api.save('check', c ? { id: c.id, ...row } : { item_id: item.id, person_id: p.id, day: todayFor(p), ...row }));
+    await logUpdate({ item_id: item.id, title: item.title }, r);
+    toast(r.done ? 'Finished ✓ Well done!' : 'Update saved. Still in progress.'); changed();
+  } catch (err) { toast(err.message, 'err'); }
 }
 export async function undoDaily(item, p) {
   const c = checkFor(item, p); if (!c) return;

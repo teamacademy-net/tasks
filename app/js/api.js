@@ -108,6 +108,12 @@ const realApi = {
     if (ids) q = q.in('id', ids);
     return ok(await q.select());
   },
+  async updates() {
+    const since = new Date(Date.now() - 60 * 864e5).toISOString();
+    const r = await client().from('work_updates').select('*').gte('created_at', since).order('created_at', { ascending: false }).limit(1000);
+    return r.error ? [] : r.data;   // [] until 14_work_updates.sql has been run
+  },
+  async addUpdate(row) { return ok(await client().from('work_updates').insert(row).select().single()); },
   async deletePerson(id) { return ok(await client().rpc('delete_person', { p_id: id })); },
 
   // ---------- proof files (private storage bucket "proof", folder = person id) ----------
