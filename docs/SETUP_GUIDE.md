@@ -1,4 +1,4 @@
-# Command Centre: your setup checklist (beginner friendly)
+# Team Academy Tasks: your setup checklist (beginner friendly)
 
 You only do this once. Allow about **one hour**, ideally on a laptop (a phone works, it's just fiddly).
 Each step has three parts: **Do this**, **You'll know it worked when**, and **If it goes wrong**.
@@ -14,20 +14,20 @@ Each step has three parts: **Do this**, **You'll know it worked when**, and **If
 | **Repository ("repo")** | One project folder on GitHub. Ours is called `command-centre`. |
 | **Supabase** | The online database that stores tasks and handles everyone's logins. |
 | **Secret** | A password stored safely inside GitHub. Nobody can read it back, not even you. |
-| **Action / workflow** | A small robot on GitHub that publishes the site and sends the reminder e-mails on a schedule. |
+| **Action / workflow** | A small robot on GitHub that publishes the site and creates the daily reminders. |
 
 ### Your checklist
 
 - [ ] Step 1: Create the empty GitHub repository, then tell Claude
 - [ ] Step 2: Create the Supabase project
-- [ ] Step 3: Create the database (9 copy-pastes)
+- [ ] Step 3: Create the database (10 copy-pastes)
 - [ ] Step 4: Copy 3 keys from Supabase
-- [ ] Step 5: Choose and set up the e-mail sender
+- [ ] ~~Step 5: e-mail sender~~ (not needed any more)
 - [ ] Step 6: Store the keys in GitHub
 - [ ] Step 7: Switch on the website
 - [ ] Step 8: Supabase login settings
 - [ ] Step 9: Create your own login, then let the team sign up
-- [ ] Step 10: Test the reminder e-mails
+- [ ] Step 10: Check the daily reminder job
 - [ ] Step 11: Give the team their tasks
 - [ ] Step 12: Use the address tasks.teamacademy.net
 
@@ -67,9 +67,9 @@ Each step has three parts: **Do this**, **You'll know it worked when**, and **If
 
 ---
 
-## Step 3. Create the database: 9 copy-pastes (10 minutes)
+## Step 3. Create the database: 10 copy-pastes (10 minutes)
 
-You'll copy nine files from GitHub and paste each into Supabase's SQL Editor. "SQL" is just the language the database understands; you don't need to read it.
+You'll copy ten files from GitHub and paste each into Supabase's SQL Editor. "SQL" is just the language the database understands; you don't need to read it.
 
 **How to copy a file from GitHub:** open the file → top-right of the file there's a 📍 **Copy raw file** icon (two overlapping squares) → click it.
 
@@ -91,14 +91,16 @@ Run these **in this order**, each in a new query:
 
 | 9 | `supabase/09_admin_link.sql` | Makes **your private admin link**: it opens the admin portal with no sign-in. The result box shows the link: copy it, open it once, and bookmark it. Keep it private, because anyone with it is admin. Lost it, or shared it by mistake? Run this file again; you get a new link and the old one stops working. | A row with *YOUR ADMIN LINK* |
 
-**Already set up before 9 Dec?** Run only the files you haven't run yet: 05 (if not done), then 06, 07, 08 and 09.
+| 10 | `supabase/10_notifications_v3.sql` | Version 3: To do → Working on it → Done, no deadlines, **in-app notifications and reminders**, and **Delete person**. It also moves the 24 weekly responsibilities into each person's daily checklist. | *Success. No rows returned* |
+
+**Already set up before 9 Dec?** Run only the files you haven't run yet: 05 (if not done), then 06, 07, 08, 09 and 10.
 
 **If it goes wrong**
 - *Red error that mentions "already exists"*: harmless. Every file can safely be run again.
 - *Any other red error*: copy the error text and paste it into this thread.
 - *Supabase warns "This query has destructive operations"*: that's about the security rules being replaced. Click 📍 **Run this query**.
 
-You can change e-mails and roles later inside the app (**More → Team**), so don't worry about getting step 3 perfect.
+You can change e-mails and roles later inside the app (**Team**), so don't worry about getting step 3 perfect.
 
 ---
 
@@ -118,23 +120,9 @@ In Supabase, left sidebar 📍 **Project Settings** (gear icon at the bottom):
 
 ---
 
-## Step 5. Choose and set up the e-mail sender (10 minutes)
+## Step 5. E-mail sender: not needed any more
 
-The reminders need one mailbox to send from. **Not sure which option?** Open `https://mxtoolbox.com/SuperTool.aspx`, type `teamacademy.net`, choose **MX Lookup**. If the results mention **google.com**, use option A. If they mention **outlook.com** or **protection.outlook.com**, use option B.
-
-### Option A: Gmail / Google Workspace (simplest)
-1. Sign in to the Google account that should send reminders (a shared one such as `reminders@…` is ideal).
-2. Go to `https://myaccount.google.com/security` → make sure **2-Step Verification** is **On**.
-3. Go to `https://myaccount.google.com/apppasswords` → name it `Command Centre` → 📍 **Create** → copy the 16-letter password (ignore the spaces).
-4. Note down: **SMTP_USER** = that e-mail address, **SMTP_PASS** = the 16 letters.
-
-*If "App passwords" says it isn't available:* for a Workspace account your Google admin has switched it off. Either ask them to allow it, or use option B.
-
-### Option B: Brevo (for Microsoft 365 / Outlook mail, or if A is blocked)
-1. Sign up free at `https://www.brevo.com` (300 e-mails a day free).
-2. Top-right menu → 📍 **Senders, Domains & Dedicated IPs** → **Senders** → **Add a sender** → enter the address reminders should come from → open the confirmation e-mail it sends you and click the link.
-3. Menu → 📍 **SMTP & API** → **SMTP** tab → 📍 **Generate a new SMTP key** → copy it.
-4. Note down: **SMTP_USER** = the *Login* shown on that page (looks like `abc123@smtp-brevo.com`), **SMTP_PASS** = the SMTP key, **SMTP_HOST** = `smtp-relay.brevo.com`, **SMTP_PORT** = `587`.
+Since version 3 (10 Dec 2026) the app sends **no e-mails**. Reminders appear inside the app under 🔔 **Notifications**. You don't need Gmail app passwords, Brevo or any mail settings. If you set them up earlier, you can delete those GitHub secrets and the Brevo account.
 
 ---
 
@@ -149,15 +137,12 @@ On GitHub, open your repository → 📍 **Settings** (top bar of the repo, far 
 | `SUPABASE_URL` | Project URL (step 4) |
 | `SUPABASE_ANON_KEY` | Public key (step 4) |
 | `SUPABASE_SERVICE_KEY` | Secret key (step 4) |
-| `SMTP_USER` | from step 5 |
-| `SMTP_PASS` | from step 5 |
 
 **B. Variables** (click the *Variables* tab). For each row: 📍 **New repository variable** → Name → Value → 📍 **Add variable**.
 
 | Name | Value |
 |---|---|
 | `APP_URL` | `https://teamacademy-net.github.io/tasks/` |
-| `MAIL_FROM` | `Command Centre <the sending address>`, e.g. `Command Centre <reminders@teamacademy.net>` |
 | `SMTP_HOST` | **Brevo only**: `smtp-relay.brevo.com` |
 | `SMTP_PORT` | **Brevo only**: `587` |
 
@@ -173,7 +158,7 @@ On GitHub, open your repository → 📍 **Settings** (top bar of the repo, far 
 4. Wait about a minute and refresh. A **green tick** means it's published.
 5. Open `https://teamacademy-net.github.io/tasks/`.
 
-**You'll know it worked when** you see the Command Centre sign-in page.
+**You'll know it worked when** you see the Team Academy Tasks sign-in page.
 
 **If it goes wrong**
 - *The page says "Almost there, not connected"*: a key name in step 6 is misspelt. Fix it, then run **Deploy site** again.
@@ -193,7 +178,7 @@ In Supabase, left sidebar 📍 **Authentication**:
 3. *(Recommended)* 📍 **Emails** → **SMTP Settings** → turn on **Enable custom SMTP**, and fill in the same sender as step 5:
    - Gmail: host `smtp.gmail.com`, port `465`, username = Gmail address, password = 16-letter app password
    - Brevo: host `smtp-relay.brevo.com`, port `587`, username = Brevo login, password = SMTP key
-   - Sender e-mail = your sending address, sender name `Command Centre` → **Save**
+   - Sender e-mail = your sending address, sender name `Team Academy Tasks` → **Save**
 
    This makes "Forgot password" and "E-mail me a sign-in link" reliable. Supabase's built-in mail only sends a handful of e-mails an hour.
 
@@ -213,35 +198,40 @@ In Supabase, left sidebar 📍 **Authentication**:
 4. They stay signed in on that phone or computer. They only sign in again if they tap **Sign out** or clear the browser.
 
 **What each person sees**
-- **Team member**: one screen, **My day**. At the top, today's **daily checklist** (tick each item; an optional note or proof). Below, **My tasks**: one-time tasks, each with one button **✓ Done** (optional note, file or link as proof). They can add their own one-time tasks and mark themselves **On leave today**. They never see anyone else.
+- **Team member**: one page.
+  - **Today's checklist**: their daily ops items. Tick each one, optionally with a note or proof.
+  - **My tasks**: three tabs, **To do / Working on it / Done**. One button per task: **▶ Start**, then **✓ Finish** (optional note, file or link as proof). Finished tasks stay under **Done**.
+  - **＋ Add task**, **On leave today**, and the 🔔 bell for their notifications. They never see anyone else.
 - **You (Admin)**:
-  - **Today**: one card per person with today's checklist progress and their open tasks, plus everything finished today.
-  - **Tasks**: all one-time tasks, Pending / Late / Done, filter by person, export to Excel, and **＋ Assign task**.
-  - **Daily history**: a person × day grid showing done, missed, leave and days off for the last 7, 14 or 30 days.
-  - **Team**: approve sign-ups, and for each person set their **working days**, **time zone** and **daily tasks**, or deactivate someone who has left.
-  - **My day**: your own checklist and tasks.
-  You assign and watch. Only the person doing a task ticks it done.
+  - **Overview**: one card per person with today's checklist progress and their open tasks, plus everything finished today.
+  - **Tasks**: all one-time tasks (To do / Working on it / Done), filter by person, Excel import and export, **＋ Assign task**.
+  - **Team**: set each person's **working days**, **time zone** and **daily checklist**; deactivate or **delete** someone; **Daily history** grid.
+  - **Notifications**: tasks finished, and tasks still open after a week.
+  - **Account**: your own tasks, import, sign out.
+  You assign and watch. Only the person doing a task starts and finishes it.
 - **Viewer** (optional role): sees everything, can't change anything.
 
 **Add the app to the phone's home screen**: iPhone: Safari → Share → **Add to Home Screen**. Android: Chrome → ⋮ → **Add to Home screen**.
 
 ---
 
-## Step 10. Test the reminder e-mails (5 minutes)
+## Step 10. Check the daily reminder job (2 minutes)
 
-1. GitHub repo → 📍 **Actions** → left list 📍 **Reminders & summary** → 📍 **Run workflow**.
-2. **Mode**: `monday`. Tick 📍 **Dry run** (this only *pretends* to send) → 📍 **Run workflow**.
-3. When it's green, click the run → **notify** → **Send reminders / summary**. The log lists each e-mail it *would* send. With no tasks yet it will say there's nothing to send, which is correct.
-4. Run it again **without** Dry run and check your inbox. Try **Mode: summary** too.
+Reminders are created when anyone opens the app, and also once a day by GitHub (so they appear even if nobody opened the app). The same job keeps the free Supabase project awake.
 
-It then runs by itself. There are **no daily e-mails**.
+1. GitHub repo → 📍 **Actions** → left list 📍 **Daily reminders (in the app)** → 📍 **Run workflow** → **Run workflow**.
+2. It should turn green ✅ within a minute. Red? Open it: it usually means `supabase/10_notifications_v3.sql` hasn't been run yet, or the `SUPABASE_SERVICE_KEY` secret is missing.
 
-| When | Who gets an e-mail |
+**Who gets a notification**
+
+| When | Who |
 |---|---|
-| Monday 07:00 Qatar time | Each member: their one-time tasks that are late, open 7+ days, or set to "remind weekly". You: one e-mail with everyone's list. |
-| Sunday 07:00 Qatar time | You: weekly summary. Daily checklist % per person, tasks finished, tasks still open. |
+| You assign someone a task | That person |
+| Someone finishes a task | You (admin) |
+| A one-time task is still open after 3 days | The person |
+| Still open after 7 days, and every week after | The person **and** you |
 
-The job also runs quietly on other days so the free Supabase project never falls asleep. GitHub sometimes starts scheduled jobs 5 to 15 minutes late.
+Daily checklists don't send reminders; missed items simply show as missed in **Daily history**.
 
 ---
 
@@ -256,7 +246,8 @@ There are two kinds of work.
 4. From the next working day they see a fresh checklist each morning. A day they don't tick shows as missed in **Daily history**. It is not carried over.
 
 **One-time tasks (anything with an end, with or without a deadline)**
-- **Tasks** → 📍 **＋ Assign task** → title, who, deadline (optional), notes, and tick **Remind every Monday** if you want a weekly nudge → **Save**.
+- Usually team members add these themselves (**＋ Add task**) when you advise them to. You can also assign one: **Tasks** → 📍 **＋ Assign task** → title, who, notes → **Assign**. There are no deadlines: reminders come after 3 days, then every week.
+- Each task moves **To do → ▶ Start (Working on it) → ✓ Finish (Done)**. Finished tasks stay visible under the **Done** tab.
 - Team members can add their own one-time tasks from **My day**.
 - Progress updates go in the task's **Updates** box. When it's done, the person taps **✓ Done**, with an optional note and proof. Done tasks move to history.
 
@@ -272,7 +263,7 @@ There are two kinds of work.
    - Value / Target: `teamacademy-net.github.io`
    - TTL: Auto. On Cloudflare, set the cloud to **DNS only** (grey).
 2. GitHub repo → 📍 **Settings** → 📍 **Pages** → **Custom domain**: `tasks.teamacademy.net` → 📍 **Save**. Wait until it says *DNS check successful* (minutes to a few hours), then tick 📍 **Enforce HTTPS**.
-3. GitHub repo → **Settings** → **Secrets and variables** → **Actions** → **Variables** → edit `APP_URL` to `https://tasks.teamacademy.net/` (so the e-mails link to the new address).
+3. GitHub repo → **Settings** → **Secrets and variables** → **Actions** → **Variables** → edit `APP_URL` to `https://tasks.teamacademy.net/` (optional).
 4. Supabase step 8 already lists the new address, so logins keep working.
 
 The old github.io link will forward to the new address by itself.
@@ -290,7 +281,7 @@ The old github.io link will forward to the new address by itself.
 | No reminders after a long break | GitHub pauses schedules after 60 days of no changes. The job makes a tiny automatic update to prevent this. If it happens: **Actions → Reminders & summary → Enable workflow**. |
 | Supabase project paused | Free projects pause after about a week of no use; the daily job counts as use. If paused: Supabase dashboard → **Restore project**. |
 | Dates show in US format | The date picker follows your phone's region setting. Dates are stored correctly either way. |
-| Reminder run says *permission denied for table tasks* | Run `supabase/06_daily_and_onetime.sql` again (it gives the e-mail job read access). |
+| Daily job says *permission denied* | Run `supabase/06_daily_and_onetime.sql` again (it gives the daily job read access). |
 | tasks.teamacademy.net doesn't open | DNS can take a few hours. Check the CNAME in step 12 points to `teamacademy-net.github.io`, and that GitHub → Settings → Pages shows the domain. |
 | "Upload failed" when adding proof | Run `supabase/07_proof_storage.sql` (step 3). Files must be under 10 MB. |
 

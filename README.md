@@ -1,4 +1,4 @@
-# Command Centre
+# Team Academy Tasks
 
 Task & initiative tracker for **Team Academy**, **Team Solutions** and **RRF (Rathinasamy Rain Forest)**.
 Mobile-first web app on **GitHub Pages**, data and logins in **Supabase**, deadline e-mails from **GitHub Actions**. Running cost: **QAR 0** on free tiers.
@@ -21,7 +21,7 @@ Mobile-first web app on **GitHub Pages**, data and logins in **Supabase**, deadl
   - Team members see one page, **My day**: today's checklist, their own tasks, and an "On leave today" switch. Nobody else's names.
   - The admin gets **Today** (a card per person), **Tasks** (Pending / Late / Done, filter, Excel export, assign), **Daily history** (person × day grid), **Team** (approve sign-ups; set working days, time zone and daily list; deactivate leavers) and **My day**.
 - Only the person doing the work marks it done. The admin assigns and monitors.
-- **E-mails:** no daily e-mails. **Monday** reminder to each member (late, open 7+ days, or "remind weekly") plus one combined list for the admin. **Sunday** summary for the admin.
+- **Notifications (in the app, no e-mails):** new task → the person; task finished → the admin; one-time task open 3 days → the person; every 7 days → the person and the admin. Tasks go **To do → Working on it → Done**, with no deadlines.
 - Self sign-up with admin approval, roles enforced in the database (row-level security), private proof storage, Excel import of one-time tasks, installable on the phone (PWA).
 - The older Team Academy product tracker is switched off (`FEATURES.academy` in app/js/state.js). Its data is kept.
 
@@ -42,12 +42,13 @@ supabase/
   05_signup_approvals.sql  self sign-up + admin approval
   06_daily_and_onetime.sql daily checklists, working days, leave, Pending/Done tasks
   07_proof_storage.sql   private "proof" storage bucket
-scripts/notify.mjs       Monday reminders + Sunday summary (run by GitHub Actions)
-scripts/lib/plan.mjs     who gets which e-mail (pure logic, unit-tested)
+  08_open_signup.sql     sign-up without approval
+  09_admin_link.sql      private admin link (no sign-in)
+  10_notifications_v3.sql  To do/Working/Done, notifications, reminders, delete person
 seed/                    blank CSV templates for importing tasks, initiatives and products
 .github/workflows/
   deploy-pages.yml       publishes app/ with the Supabase keys from secrets
-  reminders.yml          04:00 UTC daily (07:00 Qatar): Monday reminders, Sunday summary, keep-alive otherwise
+  reminders.yml          04:00 UTC daily: creates due in-app reminders, keeps Supabase awake
 tests/                   rule unit tests, SQL/RLS tests, UI smoke test
 docs/                    setup guide, assumptions, screenshots
 ```
@@ -56,10 +57,9 @@ docs/                    setup guide, assumptions, screenshots
 
 ```bash
 npm install
-npm test                                     # reminder/summary rule tests
+npm test                                     # UI smoke test (mock API)
 PGHOST=/tmp PGPORT=5432 PGUSER=postgres tests/run_sql_tests.sh   # schema + RLS on a local Postgres 15+
 node tests/ui/smoke.mjs                      # headless UI test with a mock API (needs Playwright + Chrome)
-DRY_RUN=1 MODE=monday SUPABASE_URL=… SUPABASE_SERVICE_KEY=… node scripts/notify.mjs
 ```
 
 Local preview: copy `app/config.example.js` to `app/config.js`, fill in your Supabase URL and public key, then serve `app/` with any static server (e.g. `npx serve app`).

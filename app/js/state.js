@@ -6,12 +6,14 @@ export const S = {
   domains: [], categories: [], people: [],
   initiatives: [], tasks: [], products: [], templates: [],
   productStages: [], stageTemplates: [], candidates: [], accessRequests: [],
-  dailyItems: [], dailyChecks: [], leaveDays: [],
+  dailyItems: [], dailyChecks: [], leaveDays: [], notifications: [],
   filters: JSON.parse(localStorage.getItem('cc_filters') || '{"domain":"","owner":"","priority":""}'),
 };
 
 export async function loadAll() {
-  Object.assign(S, await api.loadAll());
+  await api.refreshNotifications?.().catch(() => null);   // creates any reminders that are due
+  const [all, notes] = await Promise.all([api.loadAll(), api.notifications ? api.notifications().catch(() => []) : []]);
+  Object.assign(S, all, { notifications: notes });
   S.accessRequests = S.me?.role === 'admin' ? await api.accessRequests().catch(() => []) : [];
   linkStages();
 }
@@ -58,6 +60,7 @@ export function dayStatus(p, d) {
   return { state: 'work', done: checksOf(p, d).filter(c => ids.has(c.item_id)).length, total: items.length };
 }
 
+export const unreadCount = () => S.notifications.filter(n => !n.read_at).length;
 export const isAdmin = () => S.me?.role === 'admin';
 export const canWrite = () => ['admin', 'member'].includes(S.me?.role);
 export const canEditTask = t => isAdmin() || (canWrite() && (!t.id || t.owner_id === S.me.id || t.created_by === S.me.id));

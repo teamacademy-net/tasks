@@ -70,7 +70,7 @@ export async function exportEverything() {
 }
 
 // ---------------------------------------------------------------- templates (blank import files)
-export const TASK_COLUMNS = ['Task', 'Owner', 'Deadline', 'Business', 'Notes', 'Remind weekly'];
+export const TASK_COLUMNS = ['Task', 'Owner', 'Notes'];
 export const INITIATIVE_COLUMNS = ['Initiative', 'Domain', 'Category', 'Owner', 'Start date', 'Target date', 'Status', 'Description'];
 export function templateFor(kind) {
   if (kind === 'tasks') return TASK_COLUMNS;
@@ -133,24 +133,22 @@ export function mapTaskRows(rows) {
     const ownerRaw = pick(src, ['owner', 'assignee', 'assignedto', 'responsible']);
     const owner = ownerRaw ? findPerson(ownerRaw) : null;
     if (!owner) errors.push(ownerRaw ? `Unknown owner "${ownerRaw}"` : 'Owner is empty');
-    const deadline = parseDate(pick(src, ['deadline', 'due', 'duedate', 'targetdate']));
-    if (deadline === undefined) errors.push('Deadline not a date');   // empty is fine: deadlines are optional
+    if (pick(src, ['deadline', 'due', 'duedate', 'targetdate'])) warnings.push('Deadline ignored (tasks have no deadlines; reminders come after 3 days)');
     const prioRaw = pick(src, ['priority']);
     const priority = PRIO[norm(prioRaw)] || 'P2';
     if (prioRaw && !PRIO[norm(prioRaw)]) warnings.push(`Priority "${prioRaw}" → P2`);
     const statusRaw = pick(src, ['status']);
-    const status = norm(statusRaw) === 'done' ? 'Done' : 'Not started';   // only Pending / Done now
+    const sn = norm(statusRaw);
+    const status = sn === 'done' ? 'Done' : ['inprogress', 'workingonit', 'working', 'started'].includes(sn) ? 'In progress' : 'Not started';
     const start = parseDate(pick(src, ['startdate', 'start']));
     const iniRaw = pick(src, ['initiative']);
     const ini = iniRaw ? S.initiatives.find(i => norm(i.title) === norm(iniRaw)) : null;
     if (iniRaw && !ini) warnings.push(`Initiative "${iniRaw}" not found – not linked`);
     const pct = Number(String(pick(src, ['%complete', 'complete', 'pctcomplete', 'progress']) ?? '').replace('%', '')) || 0;
-    const rec = norm(pick(src, ['remindweekly', 'repeats', 'recurrence', 'recurring', 'weeklyreminder']));
-    const recYes = ['yes', 'y', 'true', '1'].includes(rec) || rec.startsWith('week');
     const row = errors.length ? null : {
-      title, domain_id: d.id, category_id: cat?.id ?? null, owner_id: owner.id, deadline: deadline || null, priority, status,
+      title, domain_id: d.id, category_id: cat?.id ?? null, owner_id: owner.id, deadline: null, priority, status,
       start_date: start || null, initiative_id: ini?.id ?? null, notes: pick(src, ['notes', 'comments', 'remarks']) || null,
-      pct_complete: Math.max(0, Math.min(100, pct)), recurrence: 'none', remind_weekly: recYes,
+      pct_complete: Math.max(0, Math.min(100, pct)), recurrence: 'none',
     };
     return { row, errors, warnings, src };
   });
@@ -217,7 +215,7 @@ export function renderImport(el) {
       <h2>Import from CSV or Excel</h2>
       <ol class="small steps">
         <li>Choose what you are importing and download the blank template (or use your own sheet – column names are matched automatically).</li>
-        <li>Fill it in: one row per task. <b>Owner</b> must match a name on the Team page. <b>Deadline</b> is optional (e.g. 31/01/2027). <b>Business</b>: Team Academy, Team Solutions or RRF (empty = Team Academy). <b>Remind weekly</b>: yes / no.</li>
+        <li>Fill it in: one row per task. <b>Owner</b> must match a name on the Team page. <b>Notes</b> is optional. There are no deadlines: open tasks get a reminder after 3 days, then every week.</li>
         <li>Upload. You'll see a preview with any problems before anything is saved.</li>
       </ol>
       <div class="grid2">

@@ -1,64 +1,35 @@
-# Runs every day at 07:00 Qatar (04:00 UTC):
-#   Monday → reminders for open one-time tasks (to the person and the admin)
-#   Sunday → weekly summary for the admin
-#   other days → no e-mails, only a database check that keeps the free Supabase project awake
+# Runs every day at 07:00 Qatar (04:00 UTC). No e-mails.
+# It creates the in-app reminders (task open 3 days → the person; every 7 days → the person and the admin)
+# even on days nobody opens the app, and it keeps the free Supabase project awake.
 # GitHub may start scheduled jobs a few minutes late at busy times.
-name: Reminders & summary
+name: Daily reminders (in the app)
 
 on:
   schedule:
-    - cron: '0 4 * * *'   # every day 07:00 Asia/Qatar
+    - cron: '0 4 * * *'
   workflow_dispatch:
-    inputs:
-      mode:
-        description: 'What to send'
-        type: choice
-        options: [monday, summary]
-        default: monday
-      dry_run:
-        description: 'Dry run (print e-mails in the log instead of sending)'
-        type: boolean
-        default: false
 
 permissions:
   contents: write   # only used by the keep-alive step below
 
-concurrency:
-  group: reminders
-  cancel-in-progress: false
-
 jobs:
-  notify:
+  refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci --omit=dev --no-audit --no-fund
-      - name: Send reminders / summary
+      - name: Create due reminders
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-          MAIL_PROVIDER: ${{ vars.MAIL_PROVIDER || 'smtp' }}
-          SMTP_HOST: ${{ vars.SMTP_HOST || 'smtp.gmail.com' }}
-          SMTP_PORT: ${{ vars.SMTP_PORT || '465' }}
-          SMTP_USER: ${{ secrets.SMTP_USER }}
-          SMTP_PASS: ${{ secrets.SMTP_PASS }}
-          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          MAIL_FROM: ${{ vars.MAIL_FROM }}
-          APP_URL: ${{ vars.APP_URL }}
-          DIGEST_EXTRA_TO: ${{ vars.DIGEST_EXTRA_TO }}
-          SCHEDULE: ${{ github.event.schedule }}
-          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'auto' }}
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '1' || '0' }}
-        run: node scripts/notify.mjs
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_KEY" ]; then echo "::error::SUPABASE_URL / SUPABASE_SERVICE_KEY secrets missing"; exit 1; fi
+          code=$(curl -s -o out.txt -w '%{http_code}' -X POST "${SUPABASE_URL%/}/rest/v1/rpc/refresh_notifications" \
+            -H "apikey: $SUPABASE_SERVICE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" -H 'Content-Type: application/json' -d '{}')
+          echo "HTTP $code"; head -c 300 out.txt; echo
+          [ "$code" -lt 300 ] || { echo "::error::Run supabase/10_notifications_v3.sql in Supabase"; exit 1; }
 
       # GitHub switches off scheduled workflows in public repositories after 60 days without a commit.
-      # This pushes a tiny heartbeat commit once a month so reminders never silently stop.
       - name: Keep schedule alive
         if: github.event_name == 'schedule'
         run: |
@@ -67,5 +38,5 @@ jobs:
             date -u +%FT%TZ > .github/heartbeat
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add .github/heartbeat && git commit -m "chore: keep scheduled reminders active" && git push
+            git add .github/heartbeat && git commit -m "chore: keep daily reminders active" && git push
           fi

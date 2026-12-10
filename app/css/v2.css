@@ -159,3 +159,33 @@ a.stat:hover { border-color: #CBD3DC; }
 .menu.panel { display: grid; padding: 6px; } .menu.panel a, .menu.panel button { padding: 12px; border-radius: 8px; text-align: left; background: none; border: 0; font: inherit; color: var(--text); cursor: pointer; }
 .menu.panel a:hover, .menu.panel button:hover { background: var(--bg); }
 [hidden]{display:none!important}
+/* v3: notifications */
+.notes-list{list-style:none;margin:0;padding:0}
+.notes-list li{display:flex;gap:12px;align-items:flex-start;padding:14px 18px;border-bottom:1px solid var(--line,#E3E8EF);cursor:pointer}
+.notes-list li:last-child{border-bottom:0}
+.notes-list li:hover{background:#F6F9FC}
+.notes-list li.unread{background:#EEF7F7}
+.notes-list li.unread .grow>div:first-child{font-weight:600}
+.notes-list .n-ic{font-size:20px;line-height:1.2}
+.notes-list .dot{width:9px;height:9px;border-radius:50%;background:var(--teal,#0E8F8F);margin-top:6px;flex:none}
+.bell{position:relative;font-size:18px;text-decoration:none}
+.bell .badge,.nav .badge{background:#D64545;color:#fff;border-radius:999px;font-size:11px;padding:1px 6px;margin-left:4px;font-weight:700}
+.bell .badge{position:absolute;top:-6px;right:-10px}
+.nav-foot .link{color:inherit;text-decoration:underline;padding:0;font-size:inherit}
+.nav-foot a{color:inherit}
+/* v3: member page */
+.howto{list-style:none;display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px;padding:0}
+.howto li{flex:1 1 170px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:.86rem;color:var(--navy);display:flex;gap:9px;align-items:center}
+.howto b{background:var(--teal);color:#fff;border-radius:50%;width:22px;height:22px;display:inline-grid;place-items:center;font-size:.78rem;flex:none}
+.tabs.big{display:flex;width:100%;margin:2px 0 10px}
+.tabs.big a{flex:1;text-align:center;padding:9px 6px;font-size:.9rem}
+.tcards{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.tcard{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer}
+.tcard:hover{border-color:#C9D3DF}
+.tcard .tt{font-weight:600;color:var(--navy)}
+.tcard .tm{font-size:.8rem;margin-top:2px}
+.btn.start{background:#fff;border:1.5px solid var(--teal);color:var(--teal);font-weight:700}
+.btn.start:hover{background:var(--teal-soft)}
+.pill-todo{background:#EEF2F6;color:#51637A}
+.pill-working{background:var(--amber-soft);color:var(--amber)}
+@media (max-width:600px){.howto{flex-wrap:nowrap;gap:6px}.howto li{flex:1 1 0;padding:7px 8px;font-size:.74rem;gap:6px}.howto b{width:18px;height:18px;font-size:.7rem}.topbar .row.gap{gap:12px}}

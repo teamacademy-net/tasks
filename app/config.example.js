@@ -4,5 +4,5 @@
 window.CC_CONFIG = {
   supabaseUrl: 'https://YOUR-PROJECT.supabase.co',
   supabaseAnonKey: 'YOUR-ANON-PUBLIC-KEY',
-  appName: 'Command Centre',
+  appName: 'Team Academy Tasks',
 };

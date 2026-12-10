@@ -97,6 +97,19 @@ const realApi = {
   async addLeave(personId, day) { return ok(await client().from('leave_days').insert({ person_id: personId, day }).select().single()); },
   async removeLeave(personId, day) { ok(await client().from('leave_days').delete().eq('person_id', personId).eq('day', day)); },
 
+  // ---------- notifications (in the app, no e-mails) ----------
+  async refreshNotifications() { return ok(await client().rpc('refresh_notifications')); },
+  async notifications() {
+    const r = await client().from('notifications').select('*').order('created_at', { ascending: false }).limit(200);
+    return r.error ? [] : r.data;   // [] until 10_notifications_v3.sql has been run
+  },
+  async markNotificationsRead(ids) {
+    let q = client().from('notifications').update({ read_at: new Date().toISOString() }).is('read_at', null);
+    if (ids) q = q.in('id', ids);
+    return ok(await q.select());
+  },
+  async deletePerson(id) { return ok(await client().rpc('delete_person', { p_id: id })); },
+
   // ---------- proof files (private storage bucket "proof", folder = person id) ----------
   async uploadProof(personId, file) {
     const safe = file.name.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(-80);

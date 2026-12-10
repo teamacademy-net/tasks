@@ -1,4 +1,4 @@
-// Version 2 task system: one-time tasks (Pending / Done) and daily ticks.
+// Task system v3: one-time tasks (To do → Working on it → Done, no deadlines) and daily ticks.
 // Shared by the team member's "My day" page and the admin pages.
 import { api } from './api.js';
 import { S, isAdmin, canWrite, person, personName, domain, upsertLocal, removeLocal, todayFor, activePeople } from './state.js';
@@ -6,17 +6,24 @@ import { esc, openSheet, toast, confirmBox, fmtDate, fmtDateTime, relDue, safeUr
 
 export const changed = () => window.dispatchEvent(new Event('cc:changed'));
 export const isPending = t => t.status !== 'Done';
-export const isLate = t => isPending(t) && t.deadline && t.deadline < today();
+export const isLate = () => false;   // no deadlines since v3; reminders handle long-open tasks
+export const STATUS_LABEL = { 'Not started': 'To do', 'In progress': 'Working on it', Blocked: 'To do', Done: 'Done' };
+export const statusKey = t => (t.status === 'Done' ? 'done' : t.status === 'In progress' ? 'working' : 'todo');
+export const openDays = t => Math.max(0, Math.floor((Date.now() - new Date(t.created_at || Date.now())) / 864e5));
+const ago = n => (n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`);
 export const initials = name => (name || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
 export const avatar = (p, size = '') => `<span class="avatar ${size}" style="--h:${[...(p?.name || '?')].reduce((h, c) => h + c.charCodeAt(0), 0) % 360}">${esc(initials(p?.name))}</span>`;
 const opt = (v, label, sel) => `<option value="${esc(v)}" ${String(sel ?? '') === String(v) ? 'selected' : ''}>${esc(label)}</option>`;
 
 export function dueText(t) {
-  if (t.status === 'Done') return `Done ${fmtDate((t.completed_at || '').slice(0, 10))}`;
-  if (!t.deadline) return 'No deadline';
-  const r = relDue(t.deadline, t.status);
-  return r.cls === 'red' ? r.text : `Due ${fmtDate(t.deadline)}`;
+  if (t.status === 'Done') return `Finished ${fmtDate((t.completed_at || '').slice(0, 10))}`;
+  if (t.status === 'In progress' && t.started_at) return `Started ${ago(Math.floor((Date.now() - new Date(t.started_at)) / 864e5))}`;
+  return `Added ${ago(openDays(t))}`;
 }
+/** The one button a person sees on their own task. */
+export const actionButton = t => t.status === 'Done' ? '<span class="pill pill-done">✓ Done</span>'
+  : t.status === 'In progress' ? `<button class="btn primary small" data-finish="${t.id}">✓ Finish</button>`
+  : `<button class="btn start small" data-start="${t.id}">▶ Start</button>`;
 
 // ---------------------------------------------------------------- proof
 export function proofList(items = []) {
@@ -32,7 +39,7 @@ export function bindProof(el) {
 }
 
 /** Sheet asking for an optional note + optional file/link. Resolves { note, proof } or null if cancelled. */
-export function askDone(title, heading = 'Mark as done') {
+export function askDone(title, heading = 'Finish this task') {
   return new Promise(resolve => {
     let settled = false;
     const s = openSheet(heading, `
@@ -45,7 +52,7 @@ export function askDone(title, heading = 'Mark as done') {
           <span class="small muted" data-file-name></span>
           <input type="url" name="url" placeholder="or paste a link (Drive, OneDrive…)">
         </div>
-        <div class="row gap end"><button type="button" class="btn ghost" data-cancel>Cancel</button><button class="btn primary">✓ Done</button></div>
+        <div class="row gap end"><button type="button" class="btn ghost" data-cancel>Cancel</button><button class="btn primary">✓ Finish</button></div>
       </form>`, { onClose: () => { if (!settled) resolve(null); } });
     const f = $('form', s.body);
     f.file.onchange = () => { const x = f.file.files[0]; $('[data-file-name]', s.body).textContent = x ? `${x.name} (${Math.round(x.size / 1024)} KB)` : ''; };
@@ -74,11 +81,15 @@ export async function markDone(t) {
   const r = await askDone(t.title); if (!r) return;
   try {
     const saved = await api.save('task', { id: t.id, status: 'Done', done_note: r.note, proof: r.proof });
-    upsertLocal('tasks', saved); toast('Done ✓'); changed();
+    upsertLocal('tasks', saved); toast('Finished ✓ Well done!'); changed();
   } catch (err) { toast(err.message, 'err'); }
 }
+export async function startTask(t) {
+  try { const saved = await api.save('task', { id: t.id, status: 'In progress' }); upsertLocal('tasks', saved); toast('Started. Finish it when done.'); changed(); }
+  catch (err) { toast(err.message, 'err'); }
+}
 export async function reopen(t) {
-  try { const saved = await api.save('task', { id: t.id, status: 'Not started' }); upsertLocal('tasks', saved); toast('Moved back to pending'); changed(); }
+  try { const saved = await api.save('task', { id: t.id, status: 'In progress' }); upsertLocal('tasks', saved); toast('Moved back to "Working on it"'); changed(); }
   catch (err) { toast(err.message, 'err'); }
 }
 
@@ -91,12 +102,8 @@ export function openTaskForm(id, defaults = {}) {
     <form class="form" novalidate>
       <label>What needs doing?<input name="title" required maxlength="300" value="${esc(t.title)}" placeholder="e.g. Prepare CPHQ batch schedule"></label>
       ${admin ? `<label>Assign to<select name="owner_id" required>${opt('', '— choose a person —', t.owner_id)}${activePeople().map(p => opt(p.id, p.name, t.owner_id)).join('')}</select></label>` : ''}
-      <div class="grid2">
-        <label>Deadline <span class="muted">(optional)</span><input type="date" name="deadline" value="${esc(t.deadline)}"></label>
-        <label>Business<select name="domain_id">${S.domains.map(d => opt(d.id, d.name, t.domain_id)).join('')}</select></label>
-      </div>
       <label>Details <span class="muted">(optional)</span><textarea name="notes" rows="3" maxlength="4000">${esc(t.notes)}</textarea></label>
-      ${admin ? `<label class="check-row"><input type="checkbox" name="remind_weekly" ${t.remind_weekly ? 'checked' : ''}> Remind every Monday until it's done</label>` : ''}
+      <p class="small muted">⏰ Reminder after 3 days if it's still open, then every week (the admin is told too).</p>
       <div class="row gap end">
         ${existing && (admin || existing.created_by === S.me?.id) ? '<button type="button" class="btn danger ghost" data-delete>Delete</button>' : ''}
         <button class="btn primary">${existing ? 'Save' : admin ? 'Assign task' : 'Add task'}</button></div>
@@ -109,8 +116,9 @@ export function openTaskForm(id, defaults = {}) {
   };
   f.onsubmit = async e => {
     e.preventDefault();
-    const row = { title: f.title.value.trim(), deadline: f.deadline.value || null, domain_id: f.domain_id.value, notes: f.notes.value.trim() || null };
-    if (admin) { row.owner_id = f.owner_id.value; row.remind_weekly = f.remind_weekly.checked; } else if (!existing) row.owner_id = S.me.id;
+    const row = { title: f.title.value.trim(), notes: f.notes.value.trim() || null };
+    if (!existing) row.domain_id = t.domain_id || 'TA';
+    if (admin) row.owner_id = f.owner_id.value; else if (!existing) row.owner_id = S.me.id;
     if (!row.title) return toast('Write what needs doing', 'err');
     if (admin && !row.owner_id) return toast('Choose who it is for', 'err');
     try {
@@ -129,19 +137,19 @@ export function openTaskDetail(id) {
   const canEdit = isAdmin() || (canWrite() && t.created_by === S.me?.id && mine);
   const s = openSheet('Task', `
     <div class="detail">
-      <div class="row between"><h3>${esc(t.title)}</h3><span class="pill ${t.status === 'Done' ? 'pill-done' : isLate(t) ? 'pill-late' : 'pill-pending'}">${t.status === 'Done' ? 'Done' : isLate(t) ? 'Late' : 'Pending'}</span></div>
+      <div class="row between"><h3>${esc(t.title)}</h3><span class="pill pill-${statusKey(t)}">${STATUS_LABEL[t.status] || t.status}</span></div>
       <dl class="kv">
         <dt>For</dt><dd>${esc(personName(t.owner_id))}</dd>
-        <dt>Added by</dt><dd>${esc(personName(t.created_by))}${t.created_by === t.owner_id ? ' (self)' : ''} · ${esc(fmtDate((t.created_at || '').slice(0, 10), true))}</dd>
-        <dt>Deadline</dt><dd>${t.deadline ? esc(fmtDate(t.deadline, true)) : '<span class="muted">none</span>'}${t.remind_weekly ? ' · <span class="muted">weekly reminder on</span>' : ''}</dd>
-        <dt>Business</dt><dd>${esc(domain(t.domain_id).name)}</dd>
-        ${t.status === 'Done' ? `<dt>Finished</dt><dd>${esc(fmtDateTime(t.completed_at))}</dd>` : ''}
+        <dt>Added</dt><dd>${esc(fmtDate((t.created_at || '').slice(0, 10), true))} by ${esc(personName(t.created_by))}${t.created_by === t.owner_id ? ' (self)' : ''}</dd>
+        ${t.started_at ? `<dt>Started</dt><dd>${esc(fmtDateTime(t.started_at))}</dd>` : ''}
+        ${t.status === 'Done' ? `<dt>Finished</dt><dd>${esc(fmtDateTime(t.completed_at))}</dd>` : `<dt>Open for</dt><dd>${openDays(t)} day${openDays(t) === 1 ? '' : 's'}</dd>`}
       </dl>
       ${t.notes ? `<div class="notes">${esc(t.notes)}</div>` : ''}
       ${t.status === 'Done' && (t.done_note || t.proof?.length) ? `<div class="done-box"><b>Completion note</b>${t.done_note ? `<p>${esc(t.done_note)}</p>` : ''}${proofList(t.proof)}</div>` : ''}
       <div class="row gap wrap">
-        ${mine && t.status !== 'Done' ? '<button class="btn primary" data-done>✓ Mark done</button>' : ''}
-        ${mine && t.status === 'Done' ? '<button class="btn ghost small" data-reopen>↺ Not done yet</button>' : ''}
+        ${mine && statusKey(t) === 'todo' ? '<button class="btn start" data-start>▶ Start</button>' : ''}
+        ${mine && statusKey(t) === 'working' ? '<button class="btn primary" data-done>✓ Finish</button>' : ''}
+        ${mine && t.status === 'Done' ? '<button class="btn ghost small" data-reopen>↺ Not finished yet</button>' : ''}
         ${canEdit ? '<button class="btn ghost small" data-edit>✎ Edit</button>' : ''}
       </div>
     </div>
@@ -150,6 +158,7 @@ export function openTaskDetail(id) {
   bindProof(s.body);
   const on = (sel, fn) => { const b = $(sel, s.body); if (b) b.onclick = fn; };
   on('[data-done]', () => { s.close(); markDone(t); });
+  on('[data-start]', () => { s.close(); startTask(t); });
   on('[data-reopen]', () => { s.close(); reopen(t); });
   on('[data-edit]', () => { s.close(); openTaskForm(t.id); });
   const list = $('[data-updates]', s.body);

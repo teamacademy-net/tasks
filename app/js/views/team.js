@@ -1,4 +1,4 @@
-// Admin: Team page – approvals, people, and each person's setup
+// Admin: Team page – people and each person's setup
 // (daily task list, working days, time zone, role, active).
 import { api } from '../api.js';
 import { S, isAdmin, person, upsertLocal, dailyItemsOf, workingDays, todayFor, dayStatus } from '../state.js';
@@ -11,22 +11,9 @@ const ROLES = { member: 'Team member – sees only own work', viewer: 'Viewer �
 const opt = (v, label, sel) => `<option value="${esc(v)}" ${String(sel ?? '') === String(v) ? 'selected' : ''}>${esc(label)}</option>`;
 
 export function renderTeam(el, rerender, params) {
-  const reqs = isAdmin() ? (S.accessRequests || []).filter(r => r.status === 'pending') : [];
-  const free = S.people.filter(p => !p.user_id && p.active);
   const people = [...S.people].sort((a, b) => (b.active !== false) - (a.active !== false) || a.name.localeCompare(b.name));
   el.innerHTML = `
-    <header class="page-head"><div><h1>Team</h1><p class="sub">People, their daily tasks and working days</p></div>${isAdmin() ? '<button class="btn primary" data-new-person>＋ Add person</button>' : ''}</header>
-    ${isAdmin() && reqs.length ? `<section class="panel"><div class="panel-head"><h2>Waiting for approval <span class="count">${reqs.length}</span></h2></div>
-      ${reqs.length ? reqs.map(r => `<div class="approve-row" data-req="${esc(r.user_id)}">
-        <div><b>${esc(r.full_name || '(no name given)')}</b> <span class="small muted">${esc(r.email)} · ${esc(fmtDateTime(r.created_at))}</span></div>
-        <div class="grid2">
-          <label>This is<select data-who>${(() => { const first = (r.full_name || '').toLowerCase().split(' ')[0]; const m = free.find(p => p.name.toLowerCase().split(' ')[0] === first);
-            return `<option value="" ${m ? '' : 'selected'}>➕ A new team member</option>` + free.map(p => `<option value="${esc(p.id)}" ${m?.id === p.id ? 'selected' : ''}>${esc(p.name)} (already on the list)</option>`).join(''); })()}</select></label>
-          <label>Role<select data-role>${Object.entries(ROLES).map(([k, v]) => opt(k, v, 'member')).join('')}</select></label>
-        </div>
-        <div class="row gap end"><button class="btn danger ghost small" data-reject>Reject</button><button class="btn primary small" data-approve>Approve</button></div>
-      </div>`).join('') : '<p class="small muted">Nobody is waiting. Send your team the app link; they tap <b>New here? Create my account</b> and appear here for you to approve.</p>'}
-    </section>` : ''}
+    <header class="page-head"><div><h1>Team</h1><p class="sub">People, their daily tasks and working days</p></div><div class="row gap"><a class="btn ghost" href="#/history">▦ Daily history</a>${isAdmin() ? '<button class="btn primary" data-new-person>＋ Add person</button>' : ''}</div></header>
     <section class="panel flush"><table class="table"><thead><tr><th>Person</th><th>Daily tasks</th><th>Working days</th><th>Pending</th><th>Today</th></tr></thead><tbody>
       ${people.map(p => { const st = dayStatus(p, todayFor(p)); return `<tr ${isAdmin() ? `data-setup="${p.id}"` : ''} class="${p.active === false ? 'inactive' : ''}">
         <td><span class="row gap">${avatar(p, 'sm')}<span><b>${esc(p.name)}</b>${p.active === false ? ' <span class="pill">inactive</span>' : ''}<div class="small muted">${esc(p.role)}${p.email ? ' · ' + esc(p.email) : ''}${p.user_id ? '' : ' · not signed up'}</div></span></span></td>
@@ -36,20 +23,6 @@ export function renderTeam(el, rerender, params) {
         <td class="small">${st.state === 'work' ? `${st.done}/${st.total}` : st.state === 'leave' ? 'On leave' : st.state === 'off' ? 'Day off' : '—'}</td></tr>`; }).join('')}
     </tbody></table></section>`;
 
-  $$('[data-req]', el).forEach(row => {
-    const uid = row.dataset.req;
-    $('[data-approve]', row).onclick = async () => {
-      try {
-        await api.approveAccess(uid, $('[data-who]', row).value || null, $('[data-role]', row).value);
-        S.accessRequests = S.accessRequests.filter(r => r.user_id !== uid);
-        S.people = await api.refetch('person'); toast('Approved – they can use the app now'); rerender();
-      } catch (err) { toast(err.message, 'err'); }
-    };
-    $('[data-reject]', row).onclick = async () => {
-      try { await api.rejectAccess(uid); S.accessRequests = S.accessRequests.filter(r => r.user_id !== uid); toast('Rejected'); rerender(); }
-      catch (err) { toast(err.message, 'err'); }
-    };
-  });
   $$('[data-setup]', el).forEach(r => r.onclick = () => openSetup(r.dataset.setup));
   const np = $('[data-new-person]', el); if (np) np.onclick = () => openSetup(null);
   if (params?.get('edit')) { const id = params.get('edit'); history.replaceState(null, '', '#/team'); openSetup(id); }
@@ -70,7 +43,7 @@ export function openSetup(id) {
       <div><span class="label">Working days</span><div class="daypick">${DAYS.map(([n, l]) => `<label><input type="checkbox" name="wd" value="${n}" ${workingDays(p).includes(n) ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
         <p class="small muted">Daily tasks appear only on these days.</p></div>
       <label class="check-row"><input type="checkbox" name="active" ${p.active !== false ? 'checked' : ''}> Active (untick when someone leaves; their history is kept and they can no longer sign in to see tasks)</label>
-      <div class="row gap end"><button class="btn primary">${existing ? 'Save details' : 'Add person'}</button></div>
+      <div class="row gap end">${existing && existing.id !== S.me?.id ? '<button type="button" class="btn danger ghost" data-delete-person>Delete person</button>' : ''}<button class="btn primary">${existing ? 'Save details' : 'Add person'}</button></div>
     </form>
     ${existing ? `<section class="daily-edit"><div class="panel-head"><h3>Daily tasks</h3><span class="small muted">Appear fresh every working day</span></div>
       <ul class="plain" data-items></ul>
@@ -88,6 +61,18 @@ export function openSetup(id) {
       const saved = await api.save('person', existing ? { id: existing.id, ...row } : row);
       upsertLocal('people', saved); toast('Saved'); changed();
       if (!existing) { s.close(); openSetup(saved.id); }
+    } catch (err) { toast(err.message, 'err'); }
+  };
+  const delBtn = $('[data-delete-person]', s.body);
+  if (delBtn) delBtn.onclick = async () => {
+    const n = S.tasks.filter(t => t.owner_id === existing.id).length;
+    if (!(await confirmBox(`Delete ${existing.name} completely? This removes their login, their daily checklist and history, and their ${n} task${n === 1 ? '' : 's'}. It cannot be undone. (To keep their history, untick "Active" instead.)`))) return;
+    try {
+      await api.deletePerson(existing.id);
+      S.people = S.people.filter(x => x.id !== existing.id);
+      S.tasks = S.tasks.filter(t => t.owner_id !== existing.id);
+      S.dailyItems = S.dailyItems.filter(i => i.person_id !== existing.id);
+      s.close(); toast(`${existing.name} deleted`); changed();
     } catch (err) { toast(err.message, 'err'); }
   };
   if (!existing) return;

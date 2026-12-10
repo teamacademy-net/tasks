@@ -1,25 +1,26 @@
 // Entry point: sign-in, navigation and routing.
 import { api } from './api.js';
-import { S, loadAll } from './state.js';
+import { S, loadAll, unreadCount } from './state.js';
 import { esc, toast, $, $$, closeAllSheets } from './util.js';
 import { openTaskForm, openTaskDetail } from './work.js';
 import { renderMyTasks } from './views/mytasks.js';
 import { renderOverview, renderTasksAdmin, renderHistory } from './views/admin.js';
 import { renderTeam } from './views/team.js';
+import { renderNotifications } from './views/notifications.js';
 import { renderMore, renderAccount } from './views/more.js';
 import { renderImport } from './importExport.js';
 
 const app = $('#app');
-const APP_NAME = (window.CC_CONFIG || {}).appName || 'Command Centre';
+const APP_NAME = (window.CC_CONFIG || {}).appName || 'Team Academy Tasks';
 
 // Admin / viewer pages. Team members get one simple page (My day) plus their account.
 const ROUTES = {
   '': renderOverview, tasks: renderTasksAdmin, history: renderHistory, team: renderTeam, mine: renderMyTasks,
-  more: renderMore, account: renderAccount, import: renderImport,
+  notifications: renderNotifications, more: renderMore, account: renderAccount, import: renderImport,
 };
-const NAV = [['', '◉', 'Today'], ['tasks', '☰', 'Tasks'], ['history', '▦', 'Daily history'], ['team', '👥', 'Team'], ['mine', '☀', 'My day'], ['more', '⋯', 'More']];
+const NAV = [['', '◉', 'Overview'], ['tasks', '☰', 'Tasks'], ['team', '👥', 'Team'], ['notifications', '🔔', 'Notifications'], ['account', '👤', 'Account']];
 const isMember = () => S.me?.role === 'member';
-const MEMBER_ROUTES = { account: renderAccount };
+const MEMBER_ROUTES = { account: renderAccount, notifications: renderNotifications };
 
 function parseHash() {
   const h = location.hash.replace(/^#\/?/, '');
@@ -31,8 +32,9 @@ function shell() {
   if (isMember()) {
     app.innerHTML = `
     <div class="simple">
-      <header class="topbar"><div class="brand-s"><img src="icon.svg" alt=""><span>${esc(APP_NAME)}</span></div>
-        <div class="row gap"><a href="#/account" title="Password and account">Account</a><button data-signout>Sign out</button></div></header>
+      <header class="topbar"><a class="brand-s" href="#/"><img src="icon.svg" alt=""><span>${esc(APP_NAME)}</span></a>
+        <div class="row gap"><a class="bell" href="#/notifications" title="Notifications" aria-label="Notifications">🔔<b class="badge" data-note-badge hidden></b></a>
+          <a href="#/account" title="My account" aria-label="My account">👤</a><button data-signout>Sign out</button></div></header>
       <main id="view" class="simple-main" tabindex="-1"></main>
     </div>`;
     $('[data-signout]').onclick = async () => { await api.signOut(); location.hash = ''; location.reload(); };
@@ -42,8 +44,8 @@ function shell() {
     <div class="layout">
       <nav class="nav" aria-label="Main">
         <div class="brand"><img src="icon.svg" alt=""><span>${esc(APP_NAME)}</span></div>
-        ${NAV.map(([r, i, l]) => `<a href="#/${r}" data-nav="${r}"><span class="ni">${i}</span><span class="nl">${l}</span>${r === 'team' ? '<b class="badge" data-req-badge hidden></b>' : ''}</a>`).join('')}
-        <div class="nav-foot"><span class="small">${esc(S.me?.name || '')}</span><span class="tiny">${esc(S.me?.role || '')}</span></div>
+        ${NAV.map(([r, i, l]) => `<a href="#/${r}" data-nav="${r}"><span class="ni">${i}</span><span class="nl">${l}</span>${r === 'notifications' ? '<b class="badge" data-note-badge hidden></b>' : ''}</a>`).join('')}
+        <div class="nav-foot"><span class="small">${esc(S.me?.name || '')}</span><span class="tiny">Admin</span></div>
       </nav>
       <main id="view" tabindex="-1"></main>
     </div>`;
@@ -52,17 +54,17 @@ function shell() {
 function render() {
   const { path, params } = parseHash();
   // Team members open straight on their own list; the admin opens on the overview.
-  const fn = isMember() ? (MEMBER_ROUTES[path] || renderMyTasks) : (ROUTES[path] || renderDashboard);
+  const fn = isMember() ? (MEMBER_ROUTES[path] || renderMyTasks) : (ROUTES[path] || renderOverview);
   const view = $('#view');
   if (!view) return;
   const scroll = window.scrollY;
   fn(view, render, params);
   document.querySelectorAll('[data-nav]').forEach(a => {
     const r = a.dataset.nav;
-    a.classList.toggle('on', r === path || (r === 'more' && ['account', 'import'].includes(path)));
+    a.classList.toggle('on', r === path || (r === 'tasks' && path === 'import') || (r === 'team' && path === 'history') || (r === 'account' && path === 'mine'));
   });
-  const nReq = (S.accessRequests || []).filter(r => r.status === 'pending').length;
-  const b = $('[data-req-badge]'); if (b) { b.hidden = !nReq; b.textContent = nReq; }
+  const nNew = unreadCount();
+  $$('[data-note-badge]').forEach(b => { b.hidden = !nNew; b.textContent = nNew > 99 ? '99+' : nNew; });
   if (render.lastPath === path) window.scrollTo(0, scroll); else window.scrollTo(0, 0);
   render.lastPath = path;
 }

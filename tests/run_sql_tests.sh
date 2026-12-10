@@ -15,3 +15,6 @@ psql -d cc_test -At -v ON_ERROR_STOP=1 -f tests/sql/40_open_signup_test.sql 2>&1
 KEY=$(psql -d cc_test -At -v ON_ERROR_STOP=1 -f supabase/09_admin_link.sql | grep -o 'admin=.*' | cut -d= -f2)
 KEY=$(psql -d cc_test -At -v ON_ERROR_STOP=1 -f supabase/09_admin_link.sql | grep -o 'admin=.*' | cut -d= -f2)
 psql -d cc_test -At -v ON_ERROR_STOP=1 -v key="$KEY" -f tests/sql/50_admin_link_test.sql 2>&1 | grep -v "^$"
+psql -q -d cc_test -v ON_ERROR_STOP=1 -f supabase/10_notifications_v3.sql >/dev/null
+psql -q -d cc_test -v ON_ERROR_STOP=1 -f supabase/10_notifications_v3.sql >/dev/null
+psql -d cc_test -At -v ON_ERROR_STOP=1 -f tests/sql/60_v3_test.sql 2>&1 | grep -v "^$"

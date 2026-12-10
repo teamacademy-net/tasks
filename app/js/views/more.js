@@ -83,10 +83,13 @@ export async function renderActivity(el) {
 export function renderAccount(el) {
   el.innerHTML = `<header class="page-head"><h1>My account</h1>${S.me?.role === 'member' ? '<a class="btn ghost small" href="#/">← Back</a>' : ''}</header>
     <section class="card"><p><b>${esc(S.me?.name || '')}</b><br><span class="muted">${esc(S.me?.authEmail || '')} · ${esc(S.me?.role || '')}</span></p></section>
-    <section class="card"><h2>Set a new password</h2>
+    ${S.me?.adminLink ? '' : `<section class="card"><h2>Set a new password</h2>
       <form class="form" data-pw><label>New password (min 8 characters)<input type="password" name="pw" minlength="8" required autocomplete="new-password"></label>
-      <button class="btn primary">Update password</button></form></section>`;
-  $('[data-pw]', el).addEventListener('submit', async e => {
+      <button class="btn primary">Update password</button></form></section>`}
+    ${S.me?.role === 'admin' ? `<section class="card"><h2>More</h2><p><a href="#/mine">☀ My own tasks and checklist</a></p><p><a href="#/import">⇅ Import tasks from Excel</a></p></section>` : ''}
+    <section class="card"><button class="btn ghost" data-signout-acc>↩ Sign out</button></section>`;
+  $('[data-signout-acc]', el).onclick = async () => { await api.signOut(); location.hash = '#/'; location.reload(); };
+  const pw = $('[data-pw]', el); if (pw) pw.addEventListener('submit', async e => {
     e.preventDefault();
     try { await api.updatePassword(e.target.pw.value); toast('Password updated'); e.target.reset(); } catch (err) { toast(err.message, 'err'); }
   });

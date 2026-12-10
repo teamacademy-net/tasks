@@ -18,6 +18,13 @@
     p.current_stage_since = p.current_stage_since || new Date(Date.now() - 20 * 864e5).toISOString();
   };
   const addStages = (p, doneN = 0, extra = {}) => { tplNames.forEach((name, i) => productStages.push({ id: uid(), product_id: p.id, name, sort: i + 1, status: i < doneN ? 'Done' : i === doneN ? 'In progress' : 'Not started', evidence: [], ...(extra[i + 1] || {}) })); recompute(p); };
+  const ago = h => new Date(Date.now() - h * 36e5).toISOString();
+  const notes = [
+    { id: 'n1', person_id: 'p1', task_id: null, kind: 'assigned', body: 'New task from Dinesh: Fixture task one', created_at: ago(2), read_at: null },
+    { id: 'n2', person_id: 'p1', task_id: null, kind: 'open3', body: 'Reminder: "Fixture task two" has been open for 3 days.', created_at: ago(30), read_at: null },
+    { id: 'n3', person_id: 'p0', task_id: null, kind: 'week1', body: 'Devi\'s task is still open after 7 days: "Fixture task two"', created_at: ago(5), read_at: null },
+    { id: 'n4', person_id: 'p0', task_id: null, kind: 'done', body: 'Seema finished: Fixture task three', created_at: ago(26), read_at: new Date().toISOString() },
+  ];
   const ini = [{ id: 'i1', title: 'Fixture initiative A', domain_id: 'TS', owner_id: 'p0', start_date: d(-20), target_date: d(40), status: 'In progress', created_at: d(-20) },
                { id: 'i2', title: 'Fixture initiative B', domain_id: 'RRF', owner_id: 'p2', start_date: d(-60), target_date: d(-3), status: 'In progress', created_at: d(-60) }];
   const T = (title, domain_id, category_id, owner_id, deadline, priority, status, extra = {}) => ({ id: uid(), title, domain_id, category_id, owner_id, deadline, priority, status, pct_complete: status === 'Done' ? 100 : 0, links: [], recurrence: 'none', created_by: 'p0', updated_at: new Date().toISOString(), start_date: d(-5), ...extra });
@@ -47,7 +54,7 @@
   const comments = []; const acts = [];
   const accessRequests = [{ user_id: 'u9', email: 'devi.new@test.local', full_name: 'Devi', status: 'pending', created_at: new Date().toISOString() }];
   const tbl = { dailyItem: 'daily_items', check: 'daily_checks', task: 'tasks', product: 'products', initiative: 'initiatives', template: 'task_templates', person: 'people', stage: 'product_stages', stageTemplate: 'stage_templates', candidate: 'catalogue_candidates' };
-  window.CC_CONFIG = { supabaseUrl: 'mock', supabaseAnonKey: 'mock', appName: 'Command Centre' };
+  window.CC_CONFIG = { supabaseUrl: 'mock', supabaseAnonKey: 'mock', appName: 'Team Academy Tasks' };
   window.CC_MOCK_API = {
     configured: () => true,
     session: async () => (localStorage.getItem('mock_signed_in') ? { user: { id: 'u0' } } : null),
@@ -63,6 +70,11 @@
       if (personId) Object.assign(people.find(x => x.id === personId), { user_id: uid, email: r.email, role }); else people.push({ id: uid, name: r.full_name, email: r.email, role, active: true, user_id: uid }); return personId || uid; },
     async rejectAccess(uid) { accessRequests.find(x => x.user_id === uid).status = 'rejected'; },
     loadAll: async () => ({ domains, categories: cats, stageTemplates: db.stage_templates, people: db.people, initiatives: db.initiatives, tasks: db.tasks, products: db.products.map(p => ({ ...p })), templates: db.task_templates, productStages: db.product_stages.map(s => ({ ...s })), candidates: db.catalogue_candidates.map(c => ({ ...c })), dailyItems: db.daily_items.map(x => ({ ...x })), dailyChecks: db.daily_checks.map(x => ({ ...x })), leaveDays: [...leaveDays] }),
+    // notifications (fixtures for screenshots)
+    refreshNotifications: async () => 0,
+    notifications: async () => notes.filter(n => n.person_id === (localStorage.getItem('mock_user') || 'p0')).map(n => ({ ...n })),
+    markNotificationsRead: async ids => { notes.forEach(n => { if (!ids || ids.includes(n.id)) n.read_at = new Date().toISOString(); }); return []; },
+    deletePerson: async id => { const i = people.findIndex(p => p.id === id); people.splice(i, 1); db.tasks.splice(0, db.tasks.length, ...db.tasks.filter(t => t.owner_id !== id)); },
     addLeave: async (person_id, day) => { const r = { person_id, day }; leaveDays.push(r); return r; },
     removeLeave: async (person_id, day) => { const i = leaveDays.findIndex(l => l.person_id === person_id && l.day === day); if (i >= 0) leaveDays.splice(i, 1); },
     uploadProof: async (pid, file) => ({ label: file.name, path: pid + '/' + file.name }),

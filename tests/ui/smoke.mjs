@@ -32,13 +32,13 @@ async function login(page, user) {
 async function runAdmin(viewport, tag) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1 }); watch(page, tag);
   await login(page, null); await page.waitForSelector('.people-grid');
-  for (const r of ['', 'tasks', 'tasks?show=done', 'tasks?show=late', 'history', 'team', 'mine', 'more', 'import', 'account']) {
+  for (const r of ['', 'tasks', 'tasks?show=done', 'tasks?show=working', 'history', 'team', 'notifications', 'mine', 'import', 'account']) {
     await page.goto(`${base}/#/${r}`); await page.waitForTimeout(250); await shot(page, `${tag}-${r.replace(/[^a-z0-9]+/gi, '_') || 'today'}`, tag === 'phone');
   }
   // assign a task to Devi
   await page.goto(`${base}/#/`); await page.click('[data-assign]'); await page.waitForSelector('.sheet form');
   await page.fill('.sheet input[name=title]', 'Fixture assigned task'); await page.selectOption('.sheet select[name=owner_id]', 'p1');
-  await page.check('.sheet input[name=remind_weekly]'); await shot(page, `${tag}-assign`); await page.click('.sheet button.primary'); await page.waitForTimeout(200);
+  await shot(page, `${tag}-assign`); await page.click('.sheet button.primary'); await page.waitForTimeout(200);
   await page.goto(`${base}/#/tasks?who=p1`); await page.waitForTimeout(200);
   if (!(await page.textContent('#view')).includes('Fixture assigned task')) errors.push(tag + ': assigned task missing');
   await shot(page, `${tag}-tasks-person`, tag === 'phone');
@@ -52,12 +52,17 @@ async function runAdmin(viewport, tag) {
   if (!(await page.$$eval('[data-items] input', xs => xs.map(x => x.value))).includes('Fixture daily item')) errors.push(tag + ': daily item not added');
   await shot(page, `${tag}-person-setup`);
   await page.click('.sheet [data-close]');
-  // approvals
-  await page.waitForSelector('[data-req]'); await page.click('[data-req] [data-approve]'); await page.waitForTimeout(300);
-  if (await page.$('[data-req]')) errors.push(tag + ': approval did not clear');
+  // notifications: badge, mark all read
+  if (!(await page.$('[data-note-badge]:not([hidden])'))) errors.push(tag + ': no unread badge');
+  await page.goto(`${base}/#/notifications`); await page.waitForSelector('.notes-list'); await page.click('[data-read-all]'); await page.waitForTimeout(200);
+  if (await page.$('.notes-list li.unread')) errors.push(tag + ': mark all read failed');
+  // delete a person
+  await page.goto(`${base}/#/team`); await page.click('tr[data-setup="p3"]'); await page.click('[data-delete-person]');
+  await page.waitForSelector('[data-yes]'); await shot(page, `${tag}-delete-confirm`); await page.click('[data-yes]'); await page.waitForTimeout(300);
+  if (await page.$('tr[data-setup="p3"]')) errors.push(tag + ': person not deleted');
   // import
   await page.goto(`${base}/#/import`);
-  const csv = 'Task,Owner,Deadline,Business,Remind weekly\nImported fixture,Devi,31/01/2027,Team Solutions,yes\nNo deadline fixture,Seema,,,\nBad row,Ghost,soon,,\n';
+  const csv = 'Task,Owner,Notes\nImported fixture,Devi,From Excel\nNo deadline fixture,Seema,\nBad row,Ghost,\n';
   await page.setInputFiles('[data-file]', { name: 't.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
   await page.waitForSelector('[data-do-import]'); await shot(page, `${tag}-import-preview`, true);
   await page.click('[data-do-import]'); await page.waitForTimeout(200);
@@ -79,23 +84,37 @@ async function runMember(viewport, tag) {
   const before = await page.$$eval('.checklist li.ticked', x => x.length);
   await page.click('.checklist li:not(.ticked) [data-tick]'); await page.waitForTimeout(200);
   if ((await page.$$eval('.checklist li.ticked', x => x.length)) !== before + 1) errors.push(tag + ': tick did not register');
-  // mark a one-time task done with a note + link
-  await page.click('.tlist [data-done]'); await page.waitForSelector('.sheet textarea[name=note]');
+  // start a task (To do → Working on it), then finish it with a note + link
+  await page.goto(`${base}/#/?tab=todo`); await page.waitForSelector('[data-start]');
+  const startTitle = await page.$eval('.tcard:has([data-start]) .tt', x => x.textContent);
+  await page.click('.tcard [data-start]'); await page.waitForTimeout(200);
+  await page.goto(`${base}/#/?tab=working`); await page.waitForTimeout(200);
+  if (!(await page.textContent('.tcards')).includes(startTitle)) errors.push(tag + ': started task not under Working on it');
+  await shot(page, `${tag}-member-working`, tag === 'phone');
+  await page.click(`.tcard:has-text("${startTitle}") [data-finish]`); await page.waitForSelector('.sheet textarea[name=note]');
   await page.fill('.sheet textarea[name=note]', 'Fixture note'); await page.fill('.sheet input[name=url]', 'https://example.test/proof');
   await shot(page, `${tag}-member-done-sheet`); await page.click('.sheet button.primary'); await page.waitForTimeout(300);
+  await page.goto(`${base}/#/?tab=done`); await page.waitForTimeout(200);
+  if (!(await page.textContent('.tcards')).includes(startTitle)) errors.push(tag + ': finished task not visible under Done');
+  await shot(page, `${tag}-member-donetab`, tag === 'phone');
   // add own task
   await page.click('[data-add]'); await page.waitForSelector('.sheet form');
   if (await page.$('.sheet select[name=owner_id]')) errors.push(tag + ': member can assign to others');
   await page.fill('.sheet input[name=title]', 'Self-added fixture'); await page.click('.sheet button.primary'); await page.waitForTimeout(200);
+  await page.goto(`${base}/#/?tab=todo`); await page.waitForTimeout(200);
   if (!(await page.textContent('#view')).includes('Self-added fixture')) errors.push(tag + ': self task missing');
   // open detail + post update
-  await page.click('.trow[data-open] .tt >> text=Self-added fixture'); await page.waitForSelector('[data-update-form]');
+  await page.click('.tcard .tt >> text=Self-added fixture'); await page.waitForSelector('[data-update-form]');
   await page.fill('[data-update-form] input', 'Halfway there'); await page.click('[data-update-form] button'); await page.waitForTimeout(200);
   await shot(page, `${tag}-member-detail`); await page.click('.sheet [data-close]');
   // leave toggle
   await page.click('[data-leave]'); await page.waitForTimeout(200);
   if (!(await page.textContent('#view')).includes('on leave today')) errors.push(tag + ': leave not shown');
   await shot(page, `${tag}-member-leave`);
+  // notifications page
+  await page.goto(`${base}/#/notifications`); await page.waitForSelector('.notes-list'); await shot(page, `${tag}-member-notifications`);
+  if ((await page.textContent('#view')).includes('finished:')) errors.push(tag + ": member sees admin notifications");
+  await page.goto(`${base}/#/`); await page.waitForTimeout(200);
   // other sections redirect to My day
   await page.goto(`${base}/#/tasks`); await page.waitForTimeout(200);
   if (!(await page.$('.checklist, .empty'))) errors.push(tag + ': member could open admin page');

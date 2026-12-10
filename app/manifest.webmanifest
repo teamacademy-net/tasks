@@ -1,6 +1,6 @@
 {
-  "name": "Command Centre",
-  "short_name": "Command",
+  "name": "Team Academy Tasks",
+  "short_name": "TA Tasks",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#F4F7FA",
