@@ -1,5 +1,5 @@
 // Network-first service worker: always tries the live site, falls back to the last copy when offline.
-const CACHE = 'cc-v11';
+const CACHE = 'cc-v12';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

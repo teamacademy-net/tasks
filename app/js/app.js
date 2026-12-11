@@ -105,11 +105,11 @@ function loginScreen(msg = '', mode = 'join') {
       <div class="login-card">
         <img src="icon.svg" alt="" class="logo">
         <h1>${esc(APP_NAME)}</h1>
-        <p class="muted">${pw ? 'Sign in with your password.' : 'Enter your name and e-mail once. After that, this phone or laptop opens straight to your tasks.'}</p>
+        <p class="muted">${pw ? 'Sign in with your password.' : 'Enter your name and e-mail.'}</p>
         ${msg ? `<p class="notice">${esc(msg)}</p>` : ''}
         <form class="form" data-login>
           ${pw ? '' : '<label>Your name<input name="name" required autocomplete="name" placeholder="e.g. Afrin"></label>'}
-          <label>Your e-mail <span class="muted">(personal is fine)</span><input type="email" name="email" required autocomplete="email" inputmode="email" placeholder="you@gmail.com"></label>
+          <label>Your e-mail<input type="email" name="email" required autocomplete="email" inputmode="email"></label>
           ${pw ? '<label>Password<input type="password" name="password" required autocomplete="current-password"></label>' : ''}
           <button class="btn primary block">${pw ? 'Sign in' : 'Continue'}</button>
         </form>
