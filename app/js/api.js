@@ -14,13 +14,16 @@ const KEY_STORE = 'cc_admin_key';
     history.replaceState(null, '', location.pathname + location.search + '#/');
   }
 })();
-const adminKey = (() => { try { return localStorage.getItem(KEY_STORE) || ''; } catch { return ''; } })();
+// Team link (…/tasks/?team): always the team member view, even on the admin's own device.
+// It never uses the admin key and keeps its sign-in separately.
+const TEAM = new URLSearchParams(location.search).has('team');
+const adminKey = TEAM ? '' : (() => { try { return localStorage.getItem(KEY_STORE) || ''; } catch { return ''; } })();
 
 function client() {
   if (!sb) {
     if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) throw new Error('App is not configured yet: Supabase URL / anon key missing (see docs/SETUP_GUIDE.md).');
     sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, ...(TEAM ? { storageKey: 'cc-team-auth' } : {}) },
       ...(adminKey ? { global: { headers: { 'x-admin-key': adminKey } } } : {}),
     });
   }
@@ -64,7 +67,7 @@ const realApi = {
   async rejectAccess(userId) { return ok(await client().rpc('reject_access', { p_user: userId })); },
   async accessRequests() { return ok(await client().from('access_requests').select('*').order('created_at')); },
   async updatePassword(password) { return ok(await client().auth.updateUser({ password })); },
-  async signOut() { try { localStorage.removeItem(KEY_STORE); } catch { /* ignore */ } await client().auth.signOut(); },
+  async signOut() { if (!TEAM) { try { localStorage.removeItem(KEY_STORE); } catch { /* ignore */ } } await client().auth.signOut(); },
 
   // Links this login to its row in "people" (by email) and returns that row.
   async me() {
