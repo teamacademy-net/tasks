@@ -148,7 +148,8 @@ async function runMember(viewport, tag) {
   await page.goto(base + '/team/'); await page.evaluate(() => localStorage.clear()); await page.reload();
   await page.waitForSelector('input[name=name]');
   if (!(await page.$eval('.login-card img', i => i.naturalWidth > 0))) errors.push('team-path: icon missing');
-  await shot(page, 'team-path-login'); await page.close();
+  await shot(page, 'team-path-login');
+  await page.goto(base + '/admin/'); await page.waitForTimeout(300); await page.close();
 }
 await runMember({ width: 390, height: 844 }, 'phone');
 await runMember({ width: 1366, height: 860 }, 'desktop');

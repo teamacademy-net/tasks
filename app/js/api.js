@@ -8,7 +8,7 @@ let sb = null;
 // portal with no sign-in. The key is kept on this device and sent with every request.
 const KEY_STORE = 'cc_admin_key';
 (() => {
-  const m = location.hash.match(/admin=([A-Za-z0-9]{20,})/);
+  const m = location.hash.match(/admin=([A-Za-z0-9]{10,})/);
   if (m) {
     try { localStorage.setItem(KEY_STORE, m[1]); } catch { /* private mode */ }
     history.replaceState(null, '', location.pathname + location.search + '#/');
@@ -17,13 +17,15 @@ const KEY_STORE = 'cc_admin_key';
 // Team link (…/tasks/team/): always the team member view, even on the admin's own device.
 // It never uses the admin key and keeps its sign-in separately.
 const TEAM = new URLSearchParams(location.search).has('team') || /\/team\/?$/.test(location.pathname);
-const adminKey = TEAM ? '' : (() => { try { return localStorage.getItem(KEY_STORE) || ''; } catch { return ''; } })();
+// Open admin portal (…/tasks/admin/): no sign-in, no code. Works only after supabase/19_open_admin_portal.sql.
+const OPEN_ADMIN = /\/admin\/?$/.test(location.pathname);
+const adminKey = OPEN_ADMIN ? 'TeamAcademyOpenAdminPortal' : TEAM ? '' : (() => { try { return localStorage.getItem(KEY_STORE) || ''; } catch { return ''; } })();
 
 function client() {
   if (!sb) {
     if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) throw new Error('App is not configured yet: Supabase URL / anon key missing (see docs/SETUP_GUIDE.md).');
     sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, ...(TEAM ? { storageKey: 'cc-team-auth' } : {}) },
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, ...(TEAM ? { storageKey: 'cc-team-auth' } : OPEN_ADMIN ? { storageKey: 'cc-open-admin-auth' } : {}) },
       ...(adminKey ? { global: { headers: { 'x-admin-key': adminKey } } } : {}),
     });
   }
@@ -67,7 +69,7 @@ const realApi = {
   async rejectAccess(userId) { return ok(await client().rpc('reject_access', { p_user: userId })); },
   async accessRequests() { return ok(await client().from('access_requests').select('*').order('created_at')); },
   async updatePassword(password) { return ok(await client().auth.updateUser({ password })); },
-  async signOut() { if (!TEAM) { try { localStorage.removeItem(KEY_STORE); } catch { /* ignore */ } } await client().auth.signOut(); },
+  async signOut() { if (!TEAM && !OPEN_ADMIN) { try { localStorage.removeItem(KEY_STORE); } catch { /* ignore */ } } await client().auth.signOut(); },
 
   // Links this login to its row in "people" (by email) and returns that row.
   async me() {
