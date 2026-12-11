@@ -272,3 +272,9 @@ a.stat:hover { border-color: #CBD3DC; }
 .w-help li{margin:2px 0}
 .center{text-align:center}
 .page-head select{padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;color:inherit;min-height:42px}
+.wk-sub{font-size:.8rem;color:var(--muted);margin-top:2px}
+.wk-sub.done{color:#1E8E4E}.wk-sub.working{color:#B87503}
+.bar-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 16px}
+.bar-row select{padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;color:inherit;min-height:40px;min-width:200px}
+.panel .empty{padding:14px 0}
+@media (max-width:600px){.week{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.week .chip-s{padding:3px 6px}.page-head .row.gap{width:100%}}

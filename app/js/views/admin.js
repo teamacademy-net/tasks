@@ -43,7 +43,7 @@ export function renderOverview(el, rerender, params) {
           <div class="row gap">${avatar(p)}<div class="grow"><b>${esc(p.name)}</b><div class="small muted">${st.state === 'work' ? `${st.done} of ${st.total} daily items done` : st.state === 'leave' ? 'On leave today' : st.state === 'off' ? 'Day off' : 'No daily items set'}</div></div>${dayChip(st)}</div>
           ${st.state === 'work' ? `<div class="mini-bar"><span style="width:${Math.round(100 * st.done / st.total)}%"></span></div>` : ''}
           <ul class="mini-list">${st.state === 'work' ? items.map(i => { const c = openDailyCheck(p, i, d); return `<li class="${c?.done_at ? 'ok' : c ? 'started' : ''}">${c?.done_at ? '✓' : c ? '▶' : '○'} ${esc(i.title)}</li>`; }).join('') : ''}
-            ${tasksToday.map(t => `<li class="${t.status === 'Done' ? 'ok' : statusKey(t) === 'working' ? 'started' : ''}">${t.status === 'Done' ? '✓' : statusKey(t) === 'working' ? '▶' : '○'} ${esc(t.title)} <span class="mini-tag">${t.status === 'Done' ? 'finished' : t.created_by === t.owner_id ? 'own task' : 'task'}</span></li>`).join('')}</ul>
+            ${tasksToday.map(t => `<li class="${t.status === 'Done' ? 'ok' : statusKey(t) === 'working' ? 'started' : ''}">${t.status === 'Done' ? '✓' : statusKey(t) === 'working' ? '▶' : '○'} ${esc(t.title)} <span class="mini-tag">${t.status === 'Done' ? 'finished' : "admin's task"}</span></li>`).join('')}</ul>
         </button>`;
       }).join('') || '<p class="empty">No team members yet. Add them under Team.</p>'}</div>
     </section>
@@ -110,16 +110,16 @@ function workOf(p, days = 14) {
   ].sort((a, b) => (b.at || '').localeCompare(a.at || ''));
   return { inProgress, notStarted, done };
 }
-const KIND = { daily: 'Daily', own: 'Own task', task: 'Assigned' };
+const KIND = { daily: 'Daily ops', own: "Admin's task", task: "Admin's task" };
 const workRow = (x, { who = false, state } = {}) => `<li class="wk ${state}" ${x.open ? `data-open="${x.open}"` : ''}>
     <span class="wk-dot" aria-hidden="true">${state === 'done' ? '✓' : state === 'working' ? '▶' : ''}</span>
     <div class="grow">
       <div class="wk-title">${who ? `<b>${esc(x.p.name)}</b> · ` : ''}${esc(x.title)} <span class="mini-tag">${KIND[x.kind]}</span></div>
+      ${(state === 'done' ? hm(x.at) : x.since) ? `<div class="wk-sub">${state === 'done' ? 'Done ' + esc(hm(x.at)) : esc(x.since)}</div>` : ''}
       ${x.desc ? `<div class="wk-desc">${esc(x.desc)}</div>` : ''}
       ${x.note ? `<div class="wk-note">${state === 'done' ? '' : '<span class="muted">Latest update: </span>'}${esc(x.note)}</div>` : ''}
       ${proofList(x.proof)}
-    </div>
-    <span class="small muted nowrap">${state === 'done' ? esc(hm(x.at)) : esc(x.since || '')}</span></li>`;
+    </div></li>`;
 const doneGroups = (list, who) => { let last = ''; return list.map(x => { const h = x.day !== last ? `<li class="upd-day">${esc(dayLabel(x.day))}</li>` : ''; last = x.day; return h + workRow(x, { who, state: 'done' }); }).join(''); };
 
 // ---------------------------------------------------------------- Person (click a card on the Overview)
@@ -133,18 +133,19 @@ export function renderPerson(el, rerender, params) {
     <header class="page-head"><div class="row gap">${avatar(p)}<div><h1>${esc(p.name)}</h1><p class="sub">${st.state === 'work' ? `${st.done} of ${st.total} daily items done today` : st.state === 'leave' ? 'On leave today' : st.state === 'off' ? 'Day off today' : 'No daily items set'}</p></div></div>
       <div class="row gap"><a class="btn ghost" href="#/">← Overview</a><button class="btn primary" data-assign>＋ Assign task</button></div></header>
 
-    <section class="panel"><div class="panel-head"><h2>Today's daily checklist</h2><a class="small" href="#/team?edit=${p.id}">Edit list →</a></div>
+    <section class="panel"><div class="panel-head"><h2>Daily ops · today</h2><a class="small" href="#/team?edit=${p.id}">Edit list →</a></div>
       ${items.length ? `<ul class="wk-list">${items.map(i => { const c = openDailyCheck(p, i, d); const s = c?.done_at ? 'done' : c ? 'working' : 'todo';
         const u = s === 'working' ? latest(i.id, c.day) : null;
+        const label = s === 'done' ? 'Done ' + hm(c.done_at) : s === 'working' ? (c.carried ? 'In progress since ' + shortDay(c.day) : 'In progress') : st.state === 'work' ? 'Not started' : '';
         return `<li class="wk ${s}"><span class="wk-dot">${s === 'done' ? '✓' : s === 'working' ? '▶' : ''}</span><div class="grow"><div class="wk-title">${esc(i.title)}</div>
-          ${s === 'done' && c.note ? `<div class="wk-note">${esc(c.note)}</div>` : ''}${u?.body ? `<div class="wk-note"><span class="muted">Latest update: </span>${esc(u.body)}</div>` : ''}${proofList(s === 'done' ? c.proof : u?.proof)}</div>
-          <span class="small ${s === 'done' ? 'green' : 'muted'} nowrap">${s === 'done' ? 'Done ' + esc(hm(c.done_at)) : s === 'working' ? (c.carried ? 'In progress since ' + esc(shortDay(c.day)) : 'In progress') : st.state === 'work' ? 'Not started' : ''}</span></li>`; }).join('')}</ul>`
+          ${label ? `<div class="wk-sub ${s}">${esc(label)}</div>` : ''}
+          ${s === 'done' && c.note ? `<div class="wk-note">${esc(c.note)}</div>` : ''}${u?.body ? `<div class="wk-note"><span class="muted">Latest update: </span>${esc(u.body)}</div>` : ''}${proofList(s === 'done' ? c.proof : u?.proof)}</div></li>`; }).join('')}</ul>`
         : '<p class="empty">No daily items set.</p>'}
       ${st.state !== 'work' && items.length ? `<p class="small muted">${st.state === 'leave' ? 'On leave today.' : 'Not a working day.'}</p>` : ''}
     </section>
 
-    <section class="panel"><div class="panel-head"><h2>Tasks in progress</h2><span class="muted small">${w.inProgress.filter(x => x.kind !== 'daily').length}</span></div>
-      ${w.inProgress.filter(x => x.kind !== 'daily').length ? `<ul class="wk-list">${w.inProgress.filter(x => x.kind !== 'daily').map(x => workRow(x, { state: 'working' })).join('')}</ul>` : '<p class="empty">No tasks in progress. Daily items in progress are shown in the checklist above.</p>'}
+    <section class="panel"><div class="panel-head"><h2>Admin's tasks · in progress</h2><span class="muted small">${w.inProgress.filter(x => x.kind !== 'daily').length}</span></div>
+      ${w.inProgress.filter(x => x.kind !== 'daily').length ? `<ul class="wk-list">${w.inProgress.filter(x => x.kind !== 'daily').map(x => workRow(x, { state: 'working' })).join('')}</ul>` : '<p class="empty">None in progress.</p>'}
       ${w.notStarted.length ? `<h3 class="sub-h">Not started yet</h3><ul class="wk-list">${w.notStarted.map(x => workRow(x, { state: 'todo' })).join('')}</ul>` : ''}
     </section>
 
@@ -166,9 +167,10 @@ export function renderTasksAdmin(el, rerender, params) {
   const notStarted = all.flatMap(w => w.notStarted);
   const done = all.flatMap(w => w.done).sort((a, b) => (b.at || '').localeCompare(a.at || ''));
   el.innerHTML = `
-    <header class="page-head"><div><h1>Tasks</h1><p class="sub">Everyone's work in progress and finished work. Click a name on the Overview to see one person.</p></div>
-      <div class="row gap"><select data-who aria-label="Person"><option value="">Open a person…</option>${people.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
-        <button class="btn ghost" data-export>⇩ Excel</button><a class="btn ghost" href="#/import">⇪ Import</a><button class="btn primary" data-assign>＋ Assign task</button></div></header>
+    <header class="page-head"><div><h1>Tasks</h1><p class="sub">Everyone's work: in progress and done</p></div>
+      <button class="btn primary" data-assign>＋ Assign task</button></header>
+    <div class="bar-row"><select data-who aria-label="Person"><option value="">See one person…</option>${people.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
+      <span class="grow"></span><button class="btn ghost small" data-export>⇩ Excel</button><a class="btn ghost small" href="#/import">⇪ Import</a></div>
     <section class="panel"><div class="panel-head"><h2>In progress</h2><span class="muted small">${inProgress.length}</span></div>
       ${inProgress.length ? `<ul class="wk-list">${inProgress.map(x => workRow(x, { who: true, state: 'working' })).join('')}</ul>` : '<p class="empty">Nothing in progress.</p>'}
       ${notStarted.length ? `<h3 class="sub-h">Not started yet</h3><ul class="wk-list">${notStarted.map(x => workRow(x, { who: true, state: 'todo' })).join('')}</ul>` : ''}</section>
@@ -187,8 +189,8 @@ export function renderTasksAdmin(el, rerender, params) {
 function personStrip(p) {
   const d = todayFor(p);
   const days = Array.from({ length: 7 }, (_, i) => addDays(d, i - 6));
-  return `<section class="panel"><div class="panel-head"><h2>Daily checklist · last 7 days</h2><a class="small" href="#/team?edit=${p.id}">Edit ${esc(p.name)}'s daily list →</a></div>
-    <div class="week">${days.map(x => { const st = dayStatus(p, x); return `<div class="wd"><span class="small muted">${esc(new Date(x + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }))}</span>${dayChip(st)}</div>`; }).join('')}</div>
+  return `<section class="panel"><div class="panel-head"><h2>Daily ops · last 7 days</h2><a class="small" href="#/team?edit=${p.id}">Edit list →</a></div>
+    <div class="week">${days.map(x => { const st = dayStatus(p, x); return `<div class="wd"><span class="small muted">${esc(new Date(x + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }))}</span>${st.state === 'work' ? `<span class="chip-s ${st.done === st.total ? 'ok' : st.done ? 'part' : 'zero'}">${st.done}/${st.total}</span>` : `<span class="chip-s off">${st.state === 'leave' ? 'Leave' : 'Off'}</span>`}</div>`; }).join('')}</div>
     ${dailyItemsOf(p).length ? '' : '<p class="small muted">No daily tasks set.</p>'}</section>`;
 }
 
