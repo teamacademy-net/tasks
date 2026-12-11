@@ -3,7 +3,8 @@
 -- A private admin link that opens the admin portal with no sign-in.
 -- Run it once: the result shows YOUR ADMIN LINK. Bookmark it and keep it
 -- private (anyone with it is admin). Running this file again makes a new
--- link and the old one stops working.
+-- link and the old one stops working. After 17, use 18_new_admin_link.sql
+-- instead (re-running 09 would undo the name + e-mail sign-in).
 -- The secret is never stored in GitHub, only its fingerprint (SHA-256)
 -- is kept in the database.
 -- Requires 01–08. Safe to run more than once.

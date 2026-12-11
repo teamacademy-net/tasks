@@ -99,6 +99,7 @@ Run these **in this order**, each in a new query:
 | 15 | `supabase/15_no_done_notifications.sql` | Stops "finished" notifications. Finished work shows on each person's card in **Overview** instead. | *Success. No rows returned* |
 | 16 | `supabase/16_catch_up.sql` | **Easiest:** files 11, 13, 14 and 15 in one. Run this if Start finishes items straight away or Undo does nothing. | A table of people and item counts |
 | 17 | `supabase/17_name_email_login.sql` | **Name + e-mail sign-in** (no password, once per device). Also switch on Supabase → Authentication → Sign In / Providers → **Allow anonymous sign-ins**. Admin e-mails can't be used; the admin keeps the private link. | *Success. No rows returned* |
+| 18 | `supabase/18_new_admin_link.sql` | Makes a **new private admin link** (open portal). The old one stops working. Use this instead of re-running 09. | Your new admin link |
 
 **Already set up before 9 Dec?** Run only the files you haven't run yet: 05 (if not done), then 06, 07, 08, 09, 10 and 11.
 
