@@ -144,7 +144,7 @@ export function renderPerson(el, rerender, params) {
       ${st.state !== 'work' && items.length ? `<p class="small muted">${st.state === 'leave' ? 'On leave today.' : 'Not a working day.'}</p>` : ''}
     </section>
 
-    <section class="panel"><div class="panel-head"><h2>Admin's servicess · in progress</h2><span class="muted small">${w.inProgress.filter(x => x.kind !== 'daily').length}</span></div>
+    <section class="panel"><div class="panel-head"><h2>Admin's services · in progress</h2><span class="muted small">${w.inProgress.filter(x => x.kind !== 'daily').length}</span></div>
       ${w.inProgress.filter(x => x.kind !== 'daily').length ? `<ul class="wk-list">${w.inProgress.filter(x => x.kind !== 'daily').map(x => workRow(x, { state: 'working' })).join('')}</ul>` : '<p class="empty">None in progress.</p>'}
       ${w.notStarted.length ? `<h3 class="sub-h">Not started yet</h3><ul class="wk-list">${w.notStarted.map(x => workRow(x, { state: 'todo' })).join('')}</ul>` : ''}
     </section>
