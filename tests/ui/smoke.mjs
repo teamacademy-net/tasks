@@ -10,7 +10,8 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const srv = http.createServer((req, res) => {
   const u = decodeURIComponent(req.url.split('?')[0]);
   if (u === '/config.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(mock); }
-  const f = path.join(root, u === '/' ? 'index.html' : u);
+  let f = path.join(root, u === '/' ? 'index.html' : u);
+  if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
   if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
 }).listen(0);
@@ -142,6 +143,13 @@ async function runMember(viewport, tag) {
   await page.close();
 }
 
+{ // team link at /team/ loads the same app (styles, icon, scripts)
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } }); watch(page, 'team-path');
+  await page.goto(base + '/team/'); await page.evaluate(() => localStorage.clear()); await page.reload();
+  await page.waitForSelector('input[name=name]');
+  if (!(await page.$eval('.login-card img', i => i.naturalWidth > 0))) errors.push('team-path: icon missing');
+  await shot(page, 'team-path-login'); await page.close();
+}
 await runMember({ width: 390, height: 844 }, 'phone');
 await runMember({ width: 1366, height: 860 }, 'desktop');
 await runAdmin({ width: 390, height: 844 }, 'phone');

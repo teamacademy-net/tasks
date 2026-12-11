@@ -14,9 +14,9 @@ const KEY_STORE = 'cc_admin_key';
     history.replaceState(null, '', location.pathname + location.search + '#/');
   }
 })();
-// Team link (…/tasks/?team): always the team member view, even on the admin's own device.
+// Team link (…/tasks/team/): always the team member view, even on the admin's own device.
 // It never uses the admin key and keeps its sign-in separately.
-const TEAM = new URLSearchParams(location.search).has('team');
+const TEAM = new URLSearchParams(location.search).has('team') || /\/team\/?$/.test(location.pathname);
 const adminKey = TEAM ? '' : (() => { try { return localStorage.getItem(KEY_STORE) || ''; } catch { return ''; } })();
 
 function client() {

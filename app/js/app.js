@@ -11,6 +11,7 @@ import { renderMore, renderAccount } from './views/more.js';
 import { renderImport } from './importExport.js';
 
 const app = $('#app');
+const ICON = new URL('../icon.svg', import.meta.url).href;
 const APP_NAME = (window.CC_CONFIG || {}).appName || 'Team Academy Tasks';
 
 // Admin / viewer pages. Team members get one simple page (My day) plus their account.
@@ -32,7 +33,7 @@ function shell() {
   if (isMember()) {
     app.innerHTML = `
     <div class="simple">
-      <header class="topbar"><a class="brand-s" href="#/"><img src="icon.svg" alt=""><span>${esc(APP_NAME)}</span></a>
+      <header class="topbar"><a class="brand-s" href="#/"><img src="${ICON}" alt=""><span>${esc(APP_NAME)}</span></a>
         <div class="row gap"><a class="bell" href="#/notifications" title="Notifications" aria-label="Notifications">🔔<b class="badge" data-note-badge hidden></b></a>
           <a href="#/account" title="My account" aria-label="My account">👤</a><button data-signout>Sign out</button></div></header>
       <main id="view" class="simple-main" tabindex="-1"></main>
@@ -43,7 +44,7 @@ function shell() {
   app.innerHTML = `
     <div class="layout">
       <nav class="nav" aria-label="Main">
-        <div class="brand"><img src="icon.svg" alt=""><span>${esc(APP_NAME)}</span></div>
+        <div class="brand"><img src="${ICON}" alt=""><span>${esc(APP_NAME)}</span></div>
         ${NAV.map(([r, i, l]) => `<a href="#/${r}" data-nav="${r}"><span class="ni">${i}</span><span class="nl">${l}</span>${r === 'notifications' ? '<b class="badge" data-note-badge hidden></b>' : ''}</a>`).join('')}
         <div class="nav-foot"><span class="small">${esc(S.me?.name || '')}</span><span class="tiny">Admin</span></div>
       </nav>
@@ -103,7 +104,7 @@ function loginScreen(msg = '', mode = 'join') {
   app.innerHTML = `
     <div class="login">
       <div class="login-card">
-        <img src="icon.svg" alt="" class="logo">
+        <img src="${ICON}" alt="" class="logo">
         <h1>${esc(APP_NAME)}</h1>
         <p class="muted">${pw ? 'Sign in with your password.' : 'Enter your name and e-mail.'}</p>
         ${msg ? `<p class="notice">${esc(msg)}</p>` : ''}
@@ -138,7 +139,7 @@ async function waitingScreen() {
   try { status = await api.requestAccess(S.me.signupName); } catch { /* not set up yet: still show the message */ }
   if (status === 'approved') return start();
   app.innerHTML = `<div class="login"><div class="login-card">
-    <img src="icon.svg" alt="" class="logo">
+    <img src="${ICON}" alt="" class="logo">
     <h1>${status === 'rejected' ? 'Access not approved' : 'Almost in! ⏳'}</h1>
     <p>${status === 'rejected' ? 'This account was not approved. Please contact Dinesh if this is a mistake.'
       : `You're signed in as <b>${esc(S.me.authEmail)}</b>. Dinesh needs to approve your account once. After that, you'll see your tasks here.`}</p>
@@ -183,7 +184,7 @@ async function boot() {
 }
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.register(new URL('../sw.js', import.meta.url).href).catch(() => {});
 }
 boot();
 
