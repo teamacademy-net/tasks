@@ -253,3 +253,4 @@ a.stat:hover { border-color: #CBD3DC; }
 .upd .pill{margin-left:6px;font-size:.7rem}
 .green{color:var(--green)}
 .mini-tag{font-size:.68rem;color:var(--muted);background:#EEF2F6;border-radius:999px;padding:0 6px;margin-left:4px}
+.w-desc{font-size:.84rem;color:#5A6B7E;margin-top:3px;white-space:pre-line}

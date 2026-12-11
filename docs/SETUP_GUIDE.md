@@ -97,6 +97,7 @@ Run these **in this order**, each in a new query:
 | 13 | `supabase/13_fix_duplicate_daily.sql` | Removes duplicate daily items (e.g. PPTs twice) and blocks duplicates in future. | A table of people and item counts |
 | 14 | `supabase/14_work_updates.sql` | **Progress updates**: Finish offers *Save update · still in progress* or *Mark as done*. You see everything people write under **Overview → Updates**. | *Success. No rows returned* |
 | 15 | `supabase/15_no_done_notifications.sql` | Stops "finished" notifications. Finished work shows on each person's card in **Overview** instead. | *Success. No rows returned* |
+| 16 | `supabase/16_catch_up.sql` | **Easiest:** files 11, 13, 14 and 15 in one. Run this if Start finishes items straight away or Undo does nothing. | A table of people and item counts |
 
 **Already set up before 9 Dec?** Run only the files you haven't run yet: 05 (if not done), then 06, 07, 08, 09, 10 and 11.
 

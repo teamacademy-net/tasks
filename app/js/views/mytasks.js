@@ -22,10 +22,11 @@ export function renderMyTasks(el) {
     .sort((a, b) => (b.completed_at || '').localeCompare(a.completed_at || '')).slice(0, 30);
 
   // one row shape for everything (daily items and tasks look the same)
-  const row = ({ key, title, sub, state, note, proof }) => `<li class="w-row ${state}" data-row="${key}">
+  const row = ({ key, title, sub, state, note, proof, desc }) => `<li class="w-row ${state}" data-row="${key}">
       <span class="w-dot" aria-hidden="true">${state === 'done' ? '✓' : ''}</span>
       <div class="w-body"><div class="w-title">${esc(title)}</div>
         ${sub ? `<div class="w-sub">${esc(sub)}</div>` : ''}
+        ${desc ? `<div class="w-desc">${esc(desc)}</div>` : ''}
         ${note ? `<div class="w-note">${esc(note)}</div>` : ''}${proofList(proof)}</div>
       <div class="w-act">${state === 'todo' ? `<button class="btn w-start" data-start="${key}">Start</button>`
         : state === 'working' ? `<button class="btn w-finish" data-finish="${key}">Finish</button>`
@@ -38,7 +39,7 @@ export function renderMyTasks(el) {
     note: c?.done_at ? c?.note : c ? latestUpdate(i.id, day)?.body : '', proof: c?.done_at ? c?.proof : [] }; };
   const taskRow = t => { const from = t.created_by && t.created_by !== t.owner_id ? `From ${personName(t.created_by)}` : '';
     const when = t.status === 'Done' ? `Finished ${hm(t.completed_at)}` : statusKey(t) === 'working' ? 'In progress' : openDays(t) >= 3 ? `Open for ${openDays(t)} days` : '';
-    return { key: 't:' + t.id, title: t.title, state: statusKey(t), sub: [when, from].filter(Boolean).join(' · '), note: t.status === 'Done' ? t.done_note : latestUpdate(t.id)?.body, proof: t.status === 'Done' ? t.proof : [] }; };
+    return { key: 't:' + t.id, title: t.title, state: statusKey(t), sub: [when, from].filter(Boolean).join(' · '), desc: t.notes, note: t.status === 'Done' ? t.done_note : latestUpdate(t.id)?.body, proof: t.status === 'Done' ? t.proof : [] }; };
 
   const todo = [...items.filter(i => !check(i)?.done_at).map(dailyRow), ...open.map(taskRow)]
     .sort((a, b) => (b.state === 'working') - (a.state === 'working'));

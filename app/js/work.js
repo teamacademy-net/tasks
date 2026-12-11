@@ -200,10 +200,15 @@ export function openTaskDetail(id) {
 // ---------------------------------------------------------------- daily checklist: Start → Finish
 const checkFor = (item, p) => S.dailyChecks.find(c => c.item_id === item.id && c.day === todayFor(p));
 const putCheck = saved => { S.dailyChecks = S.dailyChecks.filter(c => c.id !== saved.id).concat(saved); };
+// Without supabase/11 the database still treats "started" as "finished" (done_at can't be empty).
+const dbMsg = err => (/done_at|null value|not-null/i.test(err.message) ? 'The database needs an update: the admin must run supabase/16_catch_up.sql in Supabase.' : err.message);
 export async function startDaily(item, p) {
   if (checkFor(item, p)) return;
-  try { putCheck(await api.save('check', { item_id: item.id, person_id: p.id, day: todayFor(p) })); toast('Started. Finish it when done.'); changed(); }
-  catch (err) { toast(err.message, 'err'); }
+  try {
+    const saved = await api.save('check', { item_id: item.id, person_id: p.id, day: todayFor(p), done_at: null });
+    if (saved?.done_at) { await api.remove('check', saved.id).catch(() => {}); return toast(dbMsg({ message: 'done_at' }), 'err'); }
+    putCheck(saved); toast('Started. Press Finish when done.'); changed();
+  } catch (err) { toast(dbMsg(err), 'err'); }
 }
 export async function finishDaily(item, p) {
   const r = await askDone(item.title); if (!r) return;
@@ -213,10 +218,10 @@ export async function finishDaily(item, p) {
     if (r.done || !c) putCheck(await api.save('check', c ? { id: c.id, ...row } : { item_id: item.id, person_id: p.id, day: todayFor(p), ...row }));
     await logUpdate({ item_id: item.id, title: item.title }, r);
     toast(r.done ? 'Finished ✓ Well done!' : 'Update saved. Still in progress.'); changed();
-  } catch (err) { toast(err.message, 'err'); }
+  } catch (err) { toast(dbMsg(err), 'err'); }
 }
 export async function undoDaily(item, p) {
   const c = checkFor(item, p); if (!c) return;
-  try { putCheck(await api.save('check', { id: c.id, done_at: null })); toast('Moved back to Today'); changed(); }
-  catch (err) { toast(err.message, 'err'); }
+  try { putCheck(await api.save('check', { id: c.id, done_at: null })); toast('Moved back to To do'); changed(); }
+  catch (err) { toast(dbMsg(err), 'err'); }
 }
