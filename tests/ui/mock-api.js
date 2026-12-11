@@ -70,6 +70,7 @@
       const p = people.find(x => x.id === (u || 'p0')); return { ...p, authEmail: p.email }; },
     signUp: async () => { localStorage.setItem('mock_signed_in', '1'); localStorage.setItem('mock_user', 'new'); return { session: {} }; },
     requestAccess: async () => 'pending',
+    joinTeam: async () => { localStorage.setItem('mock_signed_in', '1'); return 'p'; },
     accessRequests: async () => accessRequests,
     async approveAccess(uid, personId, role) { const r = accessRequests.find(x => x.user_id === uid); accessRequests.splice(accessRequests.indexOf(r), 1);
       if (personId) Object.assign(people.find(x => x.id === personId), { user_id: uid, email: r.email, role }); else people.push({ id: uid, name: r.full_name, email: r.email, role, active: true, user_id: uid }); return personId || uid; },

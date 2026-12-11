@@ -25,16 +25,22 @@ const watch = (page, tag) => {
 const shot = (page, name, full) => page.screenshot({ path: `${shots}/${name}.png`, fullPage: !!full });
 async function login(page, user) {
   await page.goto(base + '/'); await page.evaluate(u => { localStorage.clear(); if (u) localStorage.setItem('mock_user', u); }, user);
-  await page.reload(); await page.fill('input[name=email]', 'x@test.local'); await page.fill('input[name=password]', 'x'); await page.click('button.primary');
+  await page.reload(); await page.fill('input[name=name]', 'X'); await page.fill('input[name=email]', 'x@test.local'); await page.click('button.primary');
 }
 
 // ---------------------------------------------------------------- admin
 async function runAdmin(viewport, tag) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1 }); watch(page, tag);
   await login(page, null); await page.waitForSelector('.people-grid');
-  for (const r of ['', 'tasks', 'tasks?show=done', 'tasks?show=working', 'history', 'team', 'notifications', 'mine', 'import', 'account']) {
+  for (const r of ['', 'person?id=p1', 'person?id=p2', 'tasks', 'history', 'team', 'notifications', 'mine', 'import', 'account']) {
     await page.goto(`${base}/#/${r}`); await page.waitForTimeout(250); await shot(page, `${tag}-${r.replace(/[^a-z0-9]+/gi, '_') || 'today'}`, tag === 'phone');
   }
+  // person page: unfinished daily item from yesterday is still in progress; done work shows note + proof
+  await page.goto(`${base}/#/person?id=p2`); await page.waitForTimeout(200);
+  { const v = await page.textContent('#view'); if (!/In progress since/.test(v)) errors.push(tag + ': carried-over item missing');
+    if (!v.includes('Uploaded to LMS') || !(await page.$('#view .proof a'))) errors.push(tag + ': done note/proof not shown on person page'); }
+  await page.goto(`${base}/#/`); await page.click('[data-person-view="p1"]'); await page.waitForTimeout(200);
+  if (!(await page.url()).includes('person?id=p1')) errors.push(tag + ': card does not open person page');
   // assign a task to Devi
   await page.goto(`${base}/#/`); await page.click('[data-assign]'); await page.waitForSelector('.sheet form');
   await page.fill('.sheet input[name=title]', 'Fixture assigned task'); await page.selectOption('.sheet select[name=owner_id]', 'p1');
@@ -43,7 +49,7 @@ async function runAdmin(viewport, tag) {
   if (!(await page.textContent('#view')).includes('Fixture assigned task')) errors.push(tag + ': assigned task missing');
   await shot(page, `${tag}-tasks-person`, tag === 'phone');
   // open a done task with proof
-  await page.goto(`${base}/#/tasks?show=done`); await page.click('tr[data-open]'); await page.waitForSelector('.detail'); await shot(page, `${tag}-task-detail`);
+  await page.goto(`${base}/#/tasks`); await page.click('li.wk.done[data-open]'); await page.waitForSelector('.detail'); await shot(page, `${tag}-task-detail`);
   if (await page.$('.detail [data-done]')) errors.push(tag + ": admin can complete someone else's task");
   await page.click('.sheet [data-close]');
   // team setup: add a daily item for Seema, change working days
@@ -131,7 +137,7 @@ async function runMember(viewport, tag) {
   // waiting screen + sign-up form
   await page.evaluate(() => localStorage.setItem('mock_user', 'new')); await page.reload(); await page.waitForSelector('[data-again]');
   await shot(page, `${tag}-member-waiting`);
-  await page.evaluate(() => localStorage.clear()); await page.reload(); await page.click('[data-mode=signup]'); await page.waitForSelector('input[name=name]');
+  await page.evaluate(() => localStorage.clear()); await page.reload(); await page.waitForSelector('input[name=name]');
   await shot(page, `${tag}-signup`);
   await page.close();
 }

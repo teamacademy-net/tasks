@@ -121,10 +121,10 @@ export function openTaskForm(id, defaults = {}) {
   const t = existing ? { ...existing } : { owner_id: admin ? (defaults.owner_id || '') : S.me.id, domain_id: S.domains[0]?.id || 'TA', remind_weekly: false, ...defaults };
   const s = openSheet(existing ? 'Edit task' : admin ? 'Assign a task' : 'Add a task', `
     <form class="form" novalidate>
-      <label>What needs doing?<input name="title" required maxlength="300" value="${esc(t.title)}" placeholder="e.g. Prepare CPHQ batch schedule"></label>
-      ${admin ? `<label>Assign to<select name="owner_id" required>${opt('', '— choose a person —', t.owner_id)}${activePeople().map(p => opt(p.id, p.name, t.owner_id)).join('')}</select></label>` : ''}
-      <label>Details <span class="muted">(optional)</span><textarea name="notes" rows="3" maxlength="4000">${esc(t.notes)}</textarea></label>
-      <p class="small muted">⏰ Reminder after 3 days if it's still open, then every week (the admin is told too).</p>
+      <label>Task name<input name="title" required maxlength="300" value="${esc(t.title)}" placeholder="e.g. Power BI report"></label>
+      ${admin ? `<label>For<select name="owner_id" required>${opt('', '— choose a person —', t.owner_id)}${activePeople().filter(p => p.role === 'member').map(p => opt(p.id, p.name, t.owner_id)).join('')}</select></label>
+      <label>Note <span class="muted">(optional)</span><textarea name="notes" rows="2" maxlength="4000">${esc(t.notes)}</textarea></label>` : ''}
+      <p class="small muted">${admin ? 'They get a reminder if it isn’t finished in 3 days.' : 'You’ll get a reminder if it isn’t finished in 3 days.'}</p>
       <div class="row gap end">
         ${existing && (admin || existing.created_by === S.me?.id) ? '<button type="button" class="btn danger ghost" data-delete>Delete</button>' : ''}
         <button class="btn primary">${existing ? 'Save' : admin ? 'Assign task' : 'Add task'}</button></div>
@@ -137,10 +137,11 @@ export function openTaskForm(id, defaults = {}) {
   };
   f.onsubmit = async e => {
     e.preventDefault();
-    const row = { title: f.title.value.trim(), notes: f.notes.value.trim() || null };
+    const row = { title: f.title.value.trim() };
+    if (f.notes) row.notes = f.notes.value.trim() || null;
     if (!existing) row.domain_id = t.domain_id || 'TA';
     if (admin) row.owner_id = f.owner_id.value; else if (!existing) row.owner_id = S.me.id;
-    if (!row.title) return toast('Write what needs doing', 'err');
+    if (!row.title) return toast('Write the task name', 'err');
     if (admin && !row.owner_id) return toast('Choose who it is for', 'err');
     try {
       const saved = await api.save('task', existing ? { id: existing.id, ...row } : { ...row, status: 'Not started', priority: 'P2' });

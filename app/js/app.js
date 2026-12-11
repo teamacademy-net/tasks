@@ -4,7 +4,7 @@ import { S, loadAll, unreadCount } from './state.js';
 import { esc, toast, $, $$, closeAllSheets } from './util.js';
 import { openTaskForm, openTaskDetail } from './work.js';
 import { renderMyTasks } from './views/mytasks.js';
-import { renderOverview, renderTasksAdmin, renderHistory } from './views/admin.js';
+import { renderOverview, renderTasksAdmin, renderHistory, renderPerson } from './views/admin.js';
 import { renderTeam } from './views/team.js';
 import { renderNotifications } from './views/notifications.js';
 import { renderMore, renderAccount } from './views/more.js';
@@ -15,7 +15,7 @@ const APP_NAME = (window.CC_CONFIG || {}).appName || 'Team Academy Tasks';
 
 // Admin / viewer pages. Team members get one simple page (My day) plus their account.
 const ROUTES = {
-  '': renderOverview, tasks: renderTasksAdmin, history: renderHistory, team: renderTeam, mine: renderMyTasks,
+  '': renderOverview, person: renderPerson, tasks: renderTasksAdmin, history: renderHistory, team: renderTeam, mine: renderMyTasks,
   notifications: renderNotifications, more: renderMore, account: renderAccount, import: renderImport,
 };
 const NAV = [['', '◉', 'Overview'], ['tasks', '☰', 'Tasks'], ['team', '👥', 'Team'], ['notifications', '🔔', 'Notifications'], ['account', '👤', 'Account']];
@@ -61,7 +61,7 @@ function render() {
   fn(view, render, params);
   document.querySelectorAll('[data-nav]').forEach(a => {
     const r = a.dataset.nav;
-    a.classList.toggle('on', r === path || (r === 'tasks' && path === 'import') || (r === 'team' && path === 'history') || (r === 'account' && path === 'mine'));
+    a.classList.toggle('on', r === path || (r === '' && path === 'person') || (r === 'tasks' && path === 'import') || (r === 'team' && path === 'history') || (r === 'account' && path === 'mine'));
   });
   const nNew = unreadCount();
   $$('[data-note-badge]').forEach(b => { b.hidden = !nNew; b.textContent = nNew > 99 ? '99+' : nNew; });
@@ -98,44 +98,38 @@ setInterval(() => refresh(), 60000);
 window.addEventListener('cc:refresh', () => refresh(true));
 
 // ---------------------------------------------------------------- sign-in
-function loginScreen(msg = '', mode = 'signin') {
-  const signup = mode === 'signup';
+function loginScreen(msg = '', mode = 'join') {
+  const pw = mode === 'password';
   app.innerHTML = `
     <div class="login">
       <div class="login-card">
         <img src="icon.svg" alt="" class="logo">
         <h1>${esc(APP_NAME)}</h1>
-        <p class="muted">${signup ? 'New team member? Create your account here.' : 'Team Academy · Team Solutions · RRF'}</p>
+        <p class="muted">${pw ? 'Sign in with your password.' : 'Enter your name and work e-mail once. This device will remember you.'}</p>
         ${msg ? `<p class="notice">${esc(msg)}</p>` : ''}
         <form class="form" data-login>
-          ${signup ? '<label>Your name<input name="name" required autocomplete="name" placeholder="e.g. Afrin"></label>' : ''}
-          <label>Email<input type="email" name="email" required autocomplete="username" inputmode="email"></label>
-          <label>Password${signup ? ' (choose one, min 8 characters)' : ''}<input type="password" name="password" ${signup ? 'minlength="8" required autocomplete="new-password"' : 'autocomplete="current-password"'}></label>
-          <button class="btn primary block">${signup ? 'Create my account' : 'Sign in'}</button>
+          ${pw ? '' : '<label>Your name<input name="name" required autocomplete="name" placeholder="e.g. Afrin"></label>'}
+          <label>Work e-mail<input type="email" name="email" required autocomplete="email" inputmode="email" placeholder="name@teamacademy.net"></label>
+          ${pw ? '<label>Password<input type="password" name="password" required autocomplete="current-password"></label>' : ''}
+          <button class="btn primary block">${pw ? 'Sign in' : 'Continue'}</button>
         </form>
-        ${signup ? '<p class="small"><button class="link" data-mode="signin">Already have an account? Sign in</button></p>'
-                 : '<div class="row between small"><button class="link" data-forgot>Forgot password?</button><button class="link" data-mode="signup">New here? Create my account</button></div>'}
+        <p class="small center"><button class="link" data-mode="${pw ? 'join' : 'password'}">${pw ? '← Back' : 'I have a password'}</button></p>
       </div>
     </div>`;
   const f = $('[data-login]');
   $$('[data-mode]').forEach(btn => btn.onclick = () => loginScreen('', btn.dataset.mode));
   f.addEventListener('submit', async e => {
     e.preventDefault();
+    const btn = $('button.primary', f); btn.disabled = true;
     try {
-      if (signup) {
-        const res = await api.signUp(f.email.value.trim(), f.password.value, f.name.value.trim());
-        if (!res?.session) return loginScreen('Account created. Check your e-mail for a confirmation link, then sign in here.');
-        return start();
-      }
-      if (!f.password.value) return toast('Enter your password', 'err');
-      await api.signInPassword(f.email.value.trim(), f.password.value); await start();
-    } catch (err) { toast(err.message, 'err'); }
+      if (pw) await api.signInPassword(f.email.value.trim(), f.password.value);
+      else await api.joinTeam(f.name.value.trim(), f.email.value.trim());
+      await start();
+    } catch (err) {
+      btn.disabled = false;
+      toast(/anonymous/i.test(err.message) ? 'Sign-in is not switched on yet. Please tell Dinesh.' : err.message, 'err');
+    }
   });
-  const forgot = $('[data-forgot]');
-  if (forgot) forgot.onclick = async () => {
-    if (!f.email.reportValidity()) return;
-    try { await api.resetPassword(f.email.value.trim()); toast('Password reset email sent'); } catch (err) { toast(err.message, 'err'); }
-  };
 }
 
 // Signed in, but the admin hasn't approved this login yet.
@@ -165,6 +159,7 @@ async function start() {
   try {
     S.me = await api.me();
     if (!S.me) return loginScreen(api.adminLinkInvalid ? 'This admin link is not active yet. In Supabase, run supabase/09_admin_link.sql (after 06, 07 and 08) and open the new link it shows.' : undefined);
+    if (S.me.needsJoin) { await api.signOut().catch(() => {}); return loginScreen(); }
     if (!S.me.role) return waitingScreen();
     if (S.me.active === false) return loginScreen('This account has been deactivated. Please contact Dinesh.');
     await loadAll();

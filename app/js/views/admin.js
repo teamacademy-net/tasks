@@ -1,5 +1,5 @@
-// Admin pages: Overview (team at a glance), Tasks (To do / Working on it / Done), Daily history.
-import { S, isAdmin, person, personName, domain, todayFor, dayStatus, dailyItemsOf, checksOf, ymdIn, isWorkingDay } from '../state.js';
+// Admin pages: Overview (team at a glance), Person (everything one person has), Tasks (in progress + done), Daily history.
+import { S, isAdmin, person, personName, domain, todayFor, dayStatus, dailyItemsOf, checksOf, ymdIn, isWorkingDay, openDailyCheck } from '../state.js';
 import { esc, fmtDate, fmtDateTime, today, localDay, $, $$ } from '../util.js';
 import { isPending, dueText, avatar, openTaskForm, openTaskDetail, proofList, bindProof, statusKey, STATUS_LABEL, openDays } from '../work.js';
 import { exportRows } from '../importExport.js';
@@ -26,9 +26,8 @@ export function renderOverview(el, rerender, params) {
       <div class="row gap"><button class="btn ghost" data-refresh title="Load the latest">↻ Refresh</button>${isAdmin() ? '<button class="btn primary" data-assign>＋ Assign task</button>' : ''}</div></header>
     <div class="stats">
       <div class="stat"><b>${dailyTotal ? Math.round(100 * dailyDone / dailyTotal) : 0}%</b><span>Checklists done today<br><small>${dailyDone} of ${dailyTotal} items</small></span></div>
-      <a class="stat" href="#/tasks?show=todo"><b>${todo.length}</b><span>Tasks to do</span></a>
-      <a class="stat" href="#/tasks?show=working"><b>${working.length}</b><span>Working on it</span></a>
-      <a class="stat good" href="#/tasks?show=done"><b>${doneToday.length}</b><span>Finished today</span></a>
+      <a class="stat" href="#/tasks"><b>${working.length}</b><span>Tasks in progress</span></a>
+      <a class="stat good" href="#/tasks"><b>${doneToday.length}</b><span>Tasks finished today</span></a>
     </div>
     <div class="tabs ov-tabs"><a class="${view === 'team' ? 'on' : ''}" href="#/">Team today</a><a class="${view === 'updates' ? 'on' : ''}" href="#/?view=updates">Updates <span class="count">${S.updates.filter(u => localDay(u.created_at) === today()).length}</span></a></div>
     ${view === 'updates' ? updatesFeed(params) : `
@@ -43,7 +42,7 @@ export function renderOverview(el, rerender, params) {
         return `<button class="pcard" data-person-view="${p.id}">
           <div class="row gap">${avatar(p)}<div class="grow"><b>${esc(p.name)}</b><div class="small muted">${st.state === 'work' ? `${st.done} of ${st.total} daily items done` : st.state === 'leave' ? 'On leave today' : st.state === 'off' ? 'Day off' : 'No daily items set'}</div></div>${dayChip(st)}</div>
           ${st.state === 'work' ? `<div class="mini-bar"><span style="width:${Math.round(100 * st.done / st.total)}%"></span></div>` : ''}
-          <ul class="mini-list">${st.state === 'work' ? items.map(i => { const c = checks.find(x => x.item_id === i.id); return `<li class="${c?.done_at ? 'ok' : c ? 'started' : ''}">${c?.done_at ? '✓' : c ? '▶' : '○'} ${esc(i.title)}</li>`; }).join('') : ''}
+          <ul class="mini-list">${st.state === 'work' ? items.map(i => { const c = openDailyCheck(p, i, d); return `<li class="${c?.done_at ? 'ok' : c ? 'started' : ''}">${c?.done_at ? '✓' : c ? '▶' : '○'} ${esc(i.title)}</li>`; }).join('') : ''}
             ${tasksToday.map(t => `<li class="${t.status === 'Done' ? 'ok' : statusKey(t) === 'working' ? 'started' : ''}">${t.status === 'Done' ? '✓' : statusKey(t) === 'working' ? '▶' : '○'} ${esc(t.title)} <span class="mini-tag">${t.status === 'Done' ? 'finished' : t.created_by === t.owner_id ? 'own task' : 'task'}</span></li>`).join('')}</ul>
         </button>`;
       }).join('') || '<p class="empty">No team members yet. Add them under Team.</p>'}</div>
@@ -54,7 +53,7 @@ export function renderOverview(el, rerender, params) {
   bindProof(el);
   const as = $('[data-assign]', el); if (as) as.onclick = () => openTaskForm();
   const rf = $('[data-refresh]', el); if (rf) rf.onclick = () => window.dispatchEvent(new Event('cc:refresh'));
-  $$('[data-person-view]', el).forEach(b => b.onclick = () => (location.hash = `#/tasks?who=${b.dataset.personView}`));
+  $$('[data-person-view]', el).forEach(b => b.onclick = () => (location.hash = `#/person?id=${b.dataset.personView}`));
   $$('[data-open]', el).forEach(r => r.onclick = e => { if (!e.target.closest('a,button.link')) openTaskDetail(r.dataset.open); });
 }
 
@@ -80,48 +79,109 @@ const doneRow = t => `<li class="trow" data-open="${t.id}">${avatar(person(t.own
   <div class="grow"><div class="tt">${esc(t.title)}</div><div class="tm muted">${esc(personName(t.owner_id))} · ${esc(fmtDateTime(t.completed_at))}${t.done_note ? ` · “${esc(t.done_note)}”` : ''}</div>${proofList(t.proof)}</div>
   <span class="pill pill-done">Done</span></li>`;
 
-// ---------------------------------------------------------------- Tasks (To do / Working on it / Done)
-export function renderTasksAdmin(el, rerender, params) {
-  const show = ['todo', 'working', 'done'].includes(params.get('show')) ? params.get('show') : 'todo';
-  const who = params.get('who') || '';
-  const q = (params.get('q') || '').toLowerCase();
-  const link = (k, v) => { const p = new URLSearchParams(params); v ? p.set(k, v) : p.delete(k); return '#/tasks?' + p; };
-  let list = S.tasks.filter(t => (!who || t.owner_id === who) && (!q || t.title.toLowerCase().includes(q)));
-  const counts = { todo: 0, working: 0, done: 0 }; list.forEach(t => counts[statusKey(t)]++);
-  list = list.filter(t => statusKey(t) === show).sort(show === 'done'
-    ? (a, b) => (b.completed_at || '').localeCompare(a.completed_at || '')
-    : (a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
-  const p = who ? person(who) : null;
+// ---------------------------------------------------------------- shared rows
+const hm = iso => (iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '');
+const dayLabel = d => d === today() ? 'Today' : d === addDays(today(), -1) ? 'Yesterday' : new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+const shortDay = d => !d ? '' : new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const latest = (key, since) => S.updates.find(u => (u.task_id === key || u.item_id === key) && (!since || u.created_at >= since));
 
-  el.innerHTML = `
-    <header class="page-head"><div><h1>${p ? esc(p.name) + "'s tasks" : 'Tasks'}</h1><p class="sub">One-time tasks · reminders go out after 3 days, then weekly</p></div>
-      <div class="row gap">${isAdmin() ? '<a class="btn ghost" href="#/import">⇪ Import</a><button class="btn primary" data-assign>＋ Assign task</button>' : ''}</div></header>
-    <div class="toolbar">
-      <div class="tabs">${[['todo', 'To do'], ['working', 'Working on it'], ['done', 'Done']].map(([k, l]) => `<a class="${show === k ? 'on' : ''}" href="${link('show', k)}">${l} <span class="count">${counts[k]}</span></a>`).join('')}</div>
-      <select data-who aria-label="Person"><option value="">Everyone</option>${team().map(x => `<option value="${x.id}" ${x.id === who ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
-      <input type="search" data-q placeholder="Search…" value="${esc(params.get('q') || '')}">
-      <button class="btn ghost small" data-export>⇩ Excel</button>
+/** Everything a person has in progress and has finished (daily items + tasks). */
+function workOf(p, days = 14) {
+  const d = todayFor(p), from = addDays(d, -days + 1);
+  const items = dailyItemsOf(p), allItems = S.dailyItems.filter(i => i.person_id === p.id);
+  const itemTitle = id => allItems.find(i => i.id === id)?.title || 'Daily item';
+  const inProgress = [
+    ...items.map(i => ({ i, c: openDailyCheck(p, i, d) })).filter(x => x.c && !x.c.done_at).map(({ i, c }) => {
+      const u = latest(i.id, c.day);
+      return { p, kind: 'daily', title: i.title, since: c.carried ? `Since ${shortDay(c.day)}` : `Since ${hm(c.started_at || c.created_at)}`, note: u?.body, proof: u?.proof || [] };
+    }),
+    ...S.tasks.filter(t => t.owner_id === p.id && statusKey(t) === 'working').map(t => {
+      const u = latest(t.id);
+      return { p, kind: t.created_by === t.owner_id ? 'own' : 'task', title: t.title, open: t.id, since: t.started_at ? `Since ${shortDay(localDay(t.started_at))}` : '', note: u?.body, proof: u?.proof || [], desc: t.notes };
+    }),
+  ];
+  const notStarted = S.tasks.filter(t => t.owner_id === p.id && statusKey(t) === 'todo')
+    .map(t => ({ p, kind: t.created_by === t.owner_id ? 'own' : 'task', title: t.title, open: t.id, since: t.created_at ? `Added ${shortDay(localDay(t.created_at))}` : '', desc: t.notes }));
+  const done = [
+    ...S.dailyChecks.filter(c => c.person_id === p.id && c.done_at && c.day >= from)
+      .map(c => ({ p, kind: 'daily', title: itemTitle(c.item_id), at: c.done_at, day: c.day, note: c.note, proof: c.proof || [] })),
+    ...S.tasks.filter(t => t.owner_id === p.id && t.status === 'Done' && localDay(t.completed_at) >= from)
+      .map(t => ({ p, kind: t.created_by === t.owner_id ? 'own' : 'task', title: t.title, open: t.id, at: t.completed_at, day: localDay(t.completed_at), note: t.done_note, proof: t.proof || [], desc: t.notes })),
+  ].sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+  return { inProgress, notStarted, done };
+}
+const KIND = { daily: 'Daily', own: 'Own task', task: 'Assigned' };
+const workRow = (x, { who = false, state } = {}) => `<li class="wk ${state}" ${x.open ? `data-open="${x.open}"` : ''}>
+    <span class="wk-dot" aria-hidden="true">${state === 'done' ? '✓' : state === 'working' ? '▶' : ''}</span>
+    <div class="grow">
+      <div class="wk-title">${who ? `<b>${esc(x.p.name)}</b> · ` : ''}${esc(x.title)} <span class="mini-tag">${KIND[x.kind]}</span></div>
+      ${x.desc ? `<div class="wk-desc">${esc(x.desc)}</div>` : ''}
+      ${x.note ? `<div class="wk-note">${state === 'done' ? '' : '<span class="muted">Latest update: </span>'}${esc(x.note)}</div>` : ''}
+      ${proofList(x.proof)}
     </div>
-    ${p ? personStrip(p) : ''}
-    <section class="panel flush">
-      ${list.length ? `<table class="table"><thead><tr><th>Task</th><th>Person</th><th>${show === 'done' ? 'Finished' : 'Open for'}</th><th>${show === 'done' ? 'Note / proof' : 'Added by'}</th></tr></thead><tbody>
-        ${list.map(t => { const d = openDays(t); return `<tr data-open="${t.id}">
-          <td><b>${esc(t.title)}</b>${show === 'working' && t.started_at ? `<div class="small muted">${esc(dueText(t))}</div>` : ''}</td>
-          <td><span class="row gap">${avatar(person(t.owner_id), 'sm')}${esc(personName(t.owner_id))}</span></td>
-          <td class="${show !== 'done' && d >= 7 ? 'red' : ''}">${show === 'done' ? esc(fmtDateTime(t.completed_at)) : `${d} day${d === 1 ? '' : 's'}${d >= 7 ? ' ⚠️' : ''}`}</td>
-          <td>${show === 'done' ? `${t.done_note ? `<div class="small">“${esc(t.done_note)}”</div>` : ''}${proofList(t.proof) || (t.done_note ? '' : '<span class="muted small">—</span>')}`
-            : `<span class="small muted">${t.created_by === t.owner_id ? 'Self' : esc(personName(t.created_by))}</span>`}</td></tr>`; }).join('')}
-      </tbody></table>` : `<p class="empty">${show === 'done' ? 'Nothing finished yet.' : show === 'working' ? 'Nobody has started a task yet.' : 'Nothing waiting. 🎉'}</p>`}
-    </section>`;
+    <span class="small muted nowrap">${state === 'done' ? esc(hm(x.at)) : esc(x.since || '')}</span></li>`;
+const doneGroups = (list, who) => { let last = ''; return list.map(x => { const h = x.day !== last ? `<li class="upd-day">${esc(dayLabel(x.day))}</li>` : ''; last = x.day; return h + workRow(x, { who, state: 'done' }); }).join(''); };
+
+// ---------------------------------------------------------------- Person (click a card on the Overview)
+export function renderPerson(el, rerender, params) {
+  const p = person(params.get('id') || params.get('who'));
+  if (!p) { el.innerHTML = '<p class="empty">Person not found. <a href="#/">Back to Overview</a></p>'; return; }
+  const d = todayFor(p), st = dayStatus(p, d);
+  const items = dailyItemsOf(p);
+  const w = workOf(p);
+  el.innerHTML = `
+    <header class="page-head"><div class="row gap">${avatar(p)}<div><h1>${esc(p.name)}</h1><p class="sub">${st.state === 'work' ? `${st.done} of ${st.total} daily items done today` : st.state === 'leave' ? 'On leave today' : st.state === 'off' ? 'Day off today' : 'No daily items set'}</p></div></div>
+      <div class="row gap"><a class="btn ghost" href="#/">← Overview</a><button class="btn primary" data-assign>＋ Assign task</button></div></header>
+
+    <section class="panel"><div class="panel-head"><h2>Today's daily checklist</h2><a class="small" href="#/team?edit=${p.id}">Edit list →</a></div>
+      ${items.length ? `<ul class="wk-list">${items.map(i => { const c = openDailyCheck(p, i, d); const s = c?.done_at ? 'done' : c ? 'working' : 'todo';
+        const u = s === 'working' ? latest(i.id, c.day) : null;
+        return `<li class="wk ${s}"><span class="wk-dot">${s === 'done' ? '✓' : s === 'working' ? '▶' : ''}</span><div class="grow"><div class="wk-title">${esc(i.title)}</div>
+          ${s === 'done' && c.note ? `<div class="wk-note">${esc(c.note)}</div>` : ''}${u?.body ? `<div class="wk-note"><span class="muted">Latest update: </span>${esc(u.body)}</div>` : ''}${proofList(s === 'done' ? c.proof : u?.proof)}</div>
+          <span class="small ${s === 'done' ? 'green' : 'muted'} nowrap">${s === 'done' ? 'Done ' + esc(hm(c.done_at)) : s === 'working' ? (c.carried ? 'In progress since ' + esc(shortDay(c.day)) : 'In progress') : st.state === 'work' ? 'Not started' : ''}</span></li>`; }).join('')}</ul>`
+        : '<p class="empty">No daily items set.</p>'}
+      ${st.state !== 'work' && items.length ? `<p class="small muted">${st.state === 'leave' ? 'On leave today.' : 'Not a working day.'}</p>` : ''}
+    </section>
+
+    <section class="panel"><div class="panel-head"><h2>Tasks in progress</h2><span class="muted small">${w.inProgress.filter(x => x.kind !== 'daily').length}</span></div>
+      ${w.inProgress.filter(x => x.kind !== 'daily').length ? `<ul class="wk-list">${w.inProgress.filter(x => x.kind !== 'daily').map(x => workRow(x, { state: 'working' })).join('')}</ul>` : '<p class="empty">No tasks in progress. Daily items in progress are shown in the checklist above.</p>'}
+      ${w.notStarted.length ? `<h3 class="sub-h">Not started yet</h3><ul class="wk-list">${w.notStarted.map(x => workRow(x, { state: 'todo' })).join('')}</ul>` : ''}
+    </section>
+
+    <section class="panel"><div class="panel-head"><h2>Done · last 14 days</h2><span class="muted small">${w.done.length}</span></div>
+      ${w.done.length ? `<ul class="wk-list">${doneGroups(w.done)}</ul>` : '<p class="empty">Nothing finished yet.</p>'}
+    </section>
+    ${personStrip(p)}`;
   bindProof(el);
-  const as = $('[data-assign]', el); if (as) as.onclick = () => openTaskForm(null, who ? { owner_id: who } : {});
-  $('[data-who]', el).onchange = e => (location.hash = link('who', e.target.value));
-  const qi = $('[data-q]', el); qi.onchange = () => (location.hash = link('q', qi.value.trim()));
-  $$('[data-open]', el).forEach(r => r.onclick = e => { if (!e.target.closest('a,button.link')) openTaskDetail(r.dataset.open); });
-  $('[data-export]', el).onclick = () => exportRows(`tasks-${show}-${today()}`, list.map(t => ({
+  $('[data-assign]', el).onclick = () => openTaskForm(null, { owner_id: p.id });
+  $$('[data-open]', el).forEach(r => r.onclick = e => { if (!e.target.closest('a,button')) openTaskDetail(r.dataset.open); });
+}
+
+// ---------------------------------------------------------------- Tasks (everyone: in progress + done)
+export function renderTasksAdmin(el, rerender, params) {
+  if (params.get('who')) return renderPerson(el, rerender, params);
+  const people = team();
+  const all = people.map(p => workOf(p, 7));
+  const inProgress = all.flatMap(w => w.inProgress);
+  const notStarted = all.flatMap(w => w.notStarted);
+  const done = all.flatMap(w => w.done).sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+  el.innerHTML = `
+    <header class="page-head"><div><h1>Tasks</h1><p class="sub">Everyone's work in progress and finished work. Click a name on the Overview to see one person.</p></div>
+      <div class="row gap"><select data-who aria-label="Person"><option value="">Open a person…</option>${people.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
+        <button class="btn ghost" data-export>⇩ Excel</button><a class="btn ghost" href="#/import">⇪ Import</a><button class="btn primary" data-assign>＋ Assign task</button></div></header>
+    <section class="panel"><div class="panel-head"><h2>In progress</h2><span class="muted small">${inProgress.length}</span></div>
+      ${inProgress.length ? `<ul class="wk-list">${inProgress.map(x => workRow(x, { who: true, state: 'working' })).join('')}</ul>` : '<p class="empty">Nothing in progress.</p>'}
+      ${notStarted.length ? `<h3 class="sub-h">Not started yet</h3><ul class="wk-list">${notStarted.map(x => workRow(x, { who: true, state: 'todo' })).join('')}</ul>` : ''}</section>
+    <section class="panel"><div class="panel-head"><h2>Done · last 7 days</h2><span class="muted small">${done.length}</span></div>
+      ${done.length ? `<ul class="wk-list">${doneGroups(done, true)}</ul>` : '<p class="empty">Nothing finished yet.</p>'}</section>`;
+  bindProof(el);
+  $('[data-assign]', el).onclick = () => openTaskForm();
+  $('[data-who]', el).onchange = e => { if (e.target.value) location.hash = '#/person?id=' + e.target.value; };
+  $$('[data-open]', el).forEach(r => r.onclick = e => { if (!e.target.closest('a,button')) openTaskDetail(r.dataset.open); });
+  $('[data-export]', el).onclick = () => exportRows(`tasks-${today()}`, S.tasks.map(t => ({
     Task: t.title, Person: personName(t.owner_id), Status: STATUS_LABEL[t.status] || t.status,
     Added: (t.created_at || '').slice(0, 10), 'Added by': personName(t.created_by), Started: (t.started_at || '').slice(0, 10), Finished: (t.completed_at || '').slice(0, 10),
-    'Completion note': t.done_note || '', Proof: (t.proof || []).map(x => x.url || x.label).join(' | '), Details: t.notes || '' })));
+    'Completion note': t.done_note || '', Proof: (t.proof || []).map(x => x.url || x.label).join(' | '), Note: t.notes || '' })));
 }
 
 function personStrip(p) {

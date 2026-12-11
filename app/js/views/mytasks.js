@@ -1,7 +1,7 @@
 // "Today": the one page a team member uses (the admin has it too, for his own work).
 // One list with everything to do today: the daily ops checklist (fresh each working day)
 // and the person's open one-time tasks (stay until finished). Every item: ▶ Start, then ✓ Finish.
-import { S, todayFor, dayStatus, dailyItemsOf, checksOf, onLeave, isWorkingDay, personName } from '../state.js';
+import { S, todayFor, dayStatus, dailyItemsOf, checksOf, onLeave, isWorkingDay, personName, openDailyCheck } from '../state.js';
 import { api } from '../api.js';
 import { esc, toast, fmtDate, localDay, $, $$ } from '../util.js';
 import { latestUpdate, statusKey, openDays, markDone, startTask, reopen, openTaskForm, openTaskDetail, startDaily, finishDaily, undoDaily, changed, proofList, bindProof } from '../work.js';
@@ -12,9 +12,10 @@ export function renderMyTasks(el) {
   const day = todayFor(me);
   const st = dayStatus(me, day);
   const dailyOn = st.state === 'work';
-  const items = dailyOn ? dailyItemsOf(me) : [];
-  const checks = checksOf(me, day);
-  const check = i => checks.find(c => c.item_id === i.id);
+  // daily items: all of them on a working day; on other days only unfinished work carried over
+  const items = dailyItemsOf(me).filter(i => dailyOn || openDailyCheck(me, i, day)?.carried);
+  const check = i => openDailyCheck(me, i, day);
+  const dayName = d => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long' });
   const mine = S.tasks.filter(t => t.owner_id === me?.id);
   const open = mine.filter(t => t.status !== 'Done').sort((a, b) => (statusKey(b) === 'working') - (statusKey(a) === 'working') || (a.created_at || '').localeCompare(b.created_at || ''));
   const doneTasksToday = mine.filter(t => t.status === 'Done' && localDay(t.completed_at) === day);
@@ -35,8 +36,8 @@ export function renderMyTasks(el) {
 
   const hm = iso => (iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '');
   const dailyRow = i => { const c = check(i); return { key: 'd:' + i.id, title: i.title, state: c?.done_at ? 'done' : c ? 'working' : 'todo',
-    sub: c?.done_at ? `Finished ${hm(c.done_at)}` : c ? `In progress since ${hm(c.started_at || c.created_at)}` : '',
-    note: c?.done_at ? c?.note : c ? latestUpdate(i.id, day)?.body : '', proof: c?.done_at ? c?.proof : [] }; };
+    sub: c?.done_at ? `Finished ${hm(c.done_at)}` : c?.carried ? `In progress since ${dayName(c.day)}` : c ? `In progress since ${hm(c.started_at || c.created_at)}` : '',
+    note: c?.done_at ? c?.note : c ? latestUpdate(i.id, c.day)?.body : '', proof: c?.done_at ? c?.proof : [] }; };
   const taskRow = t => { const from = t.created_by && t.created_by !== t.owner_id ? `From ${personName(t.created_by)}` : '';
     const when = t.status === 'Done' ? `Finished ${hm(t.completed_at)}` : statusKey(t) === 'working' ? 'In progress' : openDays(t) >= 3 ? `Open for ${openDays(t)} days` : '';
     return { key: 't:' + t.id, title: t.title, state: statusKey(t), sub: [when, from].filter(Boolean).join(' · '), desc: t.notes, note: t.status === 'Done' ? t.done_note : latestUpdate(t.id)?.body, proof: t.status === 'Done' ? t.proof : [] }; };
@@ -62,7 +63,11 @@ export function renderMyTasks(el) {
 
     ${total ? `<section class="w-progress"><div class="row between"><b>${done.length} of ${total} done today</b><span class="muted small">${pct}%</span></div>
       <div class="w-bar"><span style="width:${pct}%"></span></div>
-      <p class="small muted">Press <b>Start</b> when you begin. Press <b>Finish</b> to mark it done, or to post an update if it's still going on.</p></section>` : ''}
+      <ul class="w-help small">
+        <li>Press <b>Start</b> when you begin a task.</li>
+        <li>Press <b>Finish</b> when it's done. You can add a note or a file.</li>
+        <li>Not finished today? Leave it <b>In progress</b>. It stays on your list tomorrow.</li>
+      </ul></section>` : ''}
 
     <section class="panel">
       <div class="panel-head"><h2>To do</h2><button class="btn primary small" data-add>＋ Add task</button></div>

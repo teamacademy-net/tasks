@@ -254,3 +254,21 @@ a.stat:hover { border-color: #CBD3DC; }
 .green{color:var(--green)}
 .mini-tag{font-size:.68rem;color:var(--muted);background:#EEF2F6;border-radius:999px;padding:0 6px;margin-left:4px}
 .w-desc{font-size:.84rem;color:#5A6B7E;margin-top:3px;white-space:pre-line}
+@media (min-width: 800px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* person page + tasks page: work rows with notes and proof in view */
+.wk-list{list-style:none;margin:0;padding:0}
+.wk{display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-top:1px solid var(--line)}
+.wk:first-child,.upd-day + .wk{border-top:0}
+.wk[data-open]{cursor:pointer}
+.wk-dot{flex:0 0 22px;height:22px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:.72rem;font-weight:700;margin-top:1px}
+.wk.done .wk-dot{background:#1E8E4E;border-color:#1E8E4E;color:#fff}
+.wk.working .wk-dot{border-color:#D98E04;color:#D98E04;font-size:.6rem}
+.wk-title{font-weight:600}
+.wk.done .wk-title{color:#33475B}
+.wk-desc{font-size:.84rem;color:#5A6B7E;margin-top:2px;white-space:pre-line}
+.wk-note{font-size:.86rem;margin-top:4px;padding-left:8px;border-left:2px solid var(--line);white-space:pre-line}
+.sub-h{font-size:.82rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:16px 0 4px}
+.w-help{margin:8px 0 0;padding-left:18px;color:#4A5B6E}
+.w-help li{margin:2px 0}
+.center{text-align:center}
+.page-head select{padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;color:inherit;min-height:42px}

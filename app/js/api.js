@@ -53,6 +53,14 @@ const realApi = {
   async approveAccess(userId, personId, role, name) {
     return ok(await client().rpc('approve_access', { p_user: userId, p_person: personId || null, p_role: role, p_name: name || null }));
   },
+  // Name + e-mail, no password (17_name_email_login.sql + "Allow anonymous sign-ins" in Supabase).
+  async joinTeam(name, email) {
+    const c = client();
+    const { data: { session } } = await c.auth.getSession();
+    if (!session) ok(await c.auth.signInAnonymously({ options: { data: { full_name: name } } }));
+    try { return ok(await c.rpc('join_team', { p_name: name, p_email: email })); }
+    catch (err) { if (!session) await c.auth.signOut().catch(() => {}); throw err; }
+  },
   async rejectAccess(userId) { return ok(await client().rpc('reject_access', { p_user: userId })); },
   async accessRequests() { return ok(await client().from('access_requests').select('*').order('created_at')); },
   async updatePassword(password) { return ok(await client().auth.updateUser({ password })); },
@@ -73,7 +81,12 @@ const realApi = {
     }
     if (!user) return null;
     S_name = user.user_metadata?.full_name || '';
-    const rows = ok(await c.from('people').select('*').eq('user_id', user.id).limit(1));
+    let rows = ok(await c.from('people').select('*').eq('user_id', user.id).limit(1));
+    if (!rows[0]) {   // name + e-mail login: linked through person_logins
+      const id = await c.rpc('current_person_id').then(r => r.data).catch(() => null);
+      if (id) rows = ok(await c.from('people').select('*').eq('id', id).limit(1));
+      else if (user.is_anonymous) return { authEmail: '', role: null, needsJoin: true };
+    }
     return rows[0] ? { ...rows[0], authEmail: user.email } : { authEmail: user.email, role: null, signupName: S_name };
   },
 

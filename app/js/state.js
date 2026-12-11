@@ -87,3 +87,13 @@ export function removeLocal(listName, id) { S[listName] = S[listName].filter(r =
 export function applyFilters(tasks, f = S.filters) {
   return tasks.filter(t => (!f.domain || t.domain_id === f.domain) && (!f.owner || t.owner_id === f.owner) && (!f.priority || t.priority === f.priority));
 }
+
+/** Today's check for a daily item, or one started on an earlier day and never finished
+ *  (unfinished work stays "in progress" until it's finished). carried: true for the latter. */
+export function openDailyCheck(p, item, d = todayFor(p)) {
+  const mine = S.dailyChecks.filter(c => c.item_id === item.id);
+  const now = mine.find(c => c.day === d);
+  if (now) return now;
+  const prev = mine.filter(c => c.day < d).sort((a, b) => b.day.localeCompare(a.day))[0];
+  return prev && !prev.done_at ? { ...prev, carried: true } : null;
+}
