@@ -33,4 +33,7 @@ psql -q -d cc_test -v ON_ERROR_STOP=1 -f supabase/16_catch_up.sql >/dev/null
 psql -q -d cc_test -v ON_ERROR_STOP=1 -f supabase/17_name_email_login.sql >/dev/null
 psql -q -d cc_test -v ON_ERROR_STOP=1 -f supabase/17_name_email_login.sql >/dev/null
 psql -d cc_test -At -v ON_ERROR_STOP=1 -f tests/sql/80_name_email_login_test.sql 2>&1 | grep -v "^$"
+psql -q -d cc_test -v ON_ERROR_STOP=1 -f supabase/21_name_matching.sql >/dev/null
+psql -q -d cc_test -v ON_ERROR_STOP=1 -f supabase/21_name_matching.sql >/dev/null
+psql -d cc_test -At -v ON_ERROR_STOP=1 -f tests/sql/90_name_matching_test.sql 2>&1 | grep -v "^$"
 psql -d cc_test -At -v ON_ERROR_STOP=1 -f tests/sql/70_updates_test.sql 2>&1 | grep -v "^$"
