@@ -42,9 +42,12 @@ export function renderMyTasks(el) {
     const when = t.status === 'Done' ? `Finished ${hm(t.completed_at)}` : statusKey(t) === 'working' ? 'In progress' : openDays(t) >= 3 ? `Open for ${openDays(t)} days` : '';
     return { key: 't:' + t.id, title: t.title, state: statusKey(t), sub: [when, from].filter(Boolean).join(' · '), desc: t.notes, note: t.status === 'Done' ? t.done_note : latestUpdate(t.id)?.body, proof: t.status === 'Done' ? t.proof : [] }; };
 
-  const todo = [...items.filter(i => !check(i)?.done_at).map(dailyRow), ...open.map(taskRow)]
-    .sort((a, b) => (b.state === 'working') - (a.state === 'working'));
-  const done = [...items.filter(i => check(i)?.done_at).map(dailyRow), ...doneTasksToday.map(taskRow)];
+  // two clear sections: Daily ops (fixed list from the admin) and Admin's services (work the admin gave them, added by themselves)
+  const byState = (x, y) => ({ working: 0, todo: 1, done: 2 }[x.state] - { working: 0, todo: 1, done: 2 }[y.state]);
+  const dailyRows = items.map(dailyRow).sort(byState);
+  const svcRows = [...open.map(taskRow), ...doneTasksToday.map(taskRow)].sort(byState);
+  const todo = [...dailyRows, ...svcRows].filter(r => r.state !== 'done');
+  const done = [...dailyRows, ...svcRows].filter(r => r.state === 'done');
   const total = todo.length + done.length;
   const first = (me?.name || '').split(' ')[0];
   const dateLabel = new Date(day + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -69,16 +72,18 @@ export function renderMyTasks(el) {
         <li>Not finished today? Leave it <b>In progress</b>. It stays on your list tomorrow.</li>
       </ul></section>` : ''}
 
-    <section class="panel">
-      <div class="panel-head"><h2>To do</h2>${S.me?.role === 'admin' ? '<button class="btn primary small" data-add>＋ Add task</button>' : ''}</div>
+    ${dailyItemsOf(me).length ? `<section class="panel w-sec">
+      <div class="panel-head"><div><h2>Daily ops</h2><p class="small muted">Your fixed tasks for today</p></div><span class="w-count">${dailyRows.filter(r => r.state === 'done').length}/${dailyRows.length}</span></div>
       ${dayNote ? `<p class="small muted day-note">${dayNote}</p>` : ''}
-      ${todo.length ? `<ul class="w-list">${todo.map(row).join('')}</ul>` : `<p class="empty">${total ? 'All done for today. Great work!' : 'Nothing to do right now.'}</p>`}
+      ${dailyRows.length ? `<ul class="w-list">${dailyRows.map(row).join('')}</ul>` : ''}
+    </section>` : ''}
+
+    <section class="panel w-sec">
+      <div class="panel-head"><div><h2>Admin's services</h2><p class="small muted">Tasks the admin gave you</p></div><button class="btn primary small" data-add>＋ Add</button></div>
+      ${svcRows.length ? `<ul class="w-list">${svcRows.map(row).join('')}</ul>` : '<p class="empty">Nothing yet. Press ＋ Add when the admin gives you a task.</p>'}
     </section>
 
-    ${done.length ? `<section class="panel"><div class="panel-head"><h2>Completed today</h2><span class="muted small">${done.length}</span></div>
-      <ul class="w-list">${done.map(row).join('')}</ul></section>` : ''}
-
-    ${doneEarlier.length ? `<details class="panel w-earlier"><summary class="panel-head"><h2>Completed earlier</h2><span class="small muted">Show ${doneEarlier.length}</span></summary>
+    ${doneEarlier.length ? `<details class="panel w-earlier"><summary class="panel-head"><h2>Admin's services · finished earlier</h2><span class="small muted">Show ${doneEarlier.length}</span></summary>
       <ul class="w-list">${doneEarlier.map(t => `<li class="w-row done" data-row="t:${t.id}"><span class="w-dot">✓</span>
         <div class="w-body"><div class="w-title">${esc(t.title)}</div><div class="w-sub">Finished ${esc(fmtDate((t.completed_at || '').slice(0, 10)))}</div>${t.done_note ? `<div class="w-note">${esc(t.done_note)}</div>` : ''}${proofList(t.proof)}</div></li>`).join('')}</ul></details>` : ''}
     </div>`;
@@ -90,7 +95,7 @@ export function renderMyTasks(el) {
   $$('[data-finish]', el).forEach(b => b.onclick = e => { e.stopPropagation(); const k = b.dataset.finish; k.startsWith('d:') ? finishDaily(item(k), me) : markDone(task(k)); });
   $$('[data-undo]', el).forEach(b => b.onclick = e => { e.stopPropagation(); const k = b.dataset.undo; k.startsWith('d:') ? undoDaily(item(k), me) : reopen(task(k)); });
   $$('[data-row^="t:"]', el).forEach(r => r.onclick = e => { if (!e.target.closest('a,button')) openTaskDetail(r.dataset.row.slice(2)); });
-  const add = $('[data-add]', el); if (add) add.onclick = () => openTaskForm();
+  $('[data-add]', el).onclick = () => openTaskForm();
   const leaveBtn = $('[data-leave]', el) || $('[data-leave-off]', el);
   if (leaveBtn) leaveBtn.onclick = async () => {
     try {

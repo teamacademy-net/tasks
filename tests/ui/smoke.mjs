@@ -42,11 +42,6 @@ async function runAdmin(viewport, tag) {
     if (!v.includes('Uploaded to LMS') || !(await page.$('#view .proof a'))) errors.push(tag + ': done note/proof not shown on person page'); }
   await page.goto(`${base}/#/`); await page.click('[data-person-view="p1"]'); await page.waitForTimeout(200);
   if (!(await page.url()).includes('person?id=p1')) errors.push(tag + ': card does not open person page');
-  // contract staff: no daily ops shown
-  await page.goto(`${base}/#/`); await page.waitForTimeout(200);
-  { const card = await page.textContent('[data-person-view="p4"]'); if (!card.includes('Contract') || card.includes('Hidden for contract')) errors.push(tag + ': contract card wrong'); }
-  await page.goto(`${base}/#/person?id=p4`); await page.waitForTimeout(200); await shot(page, `${tag}-contract-person`);
-  if ((await page.textContent('#view')).includes('Daily ops')) errors.push(tag + ': contract person shows daily ops');
   // assign a task to Devi
   await page.goto(`${base}/#/`); await page.click('[data-assign]'); await page.waitForSelector('.sheet form');
   await page.fill('.sheet input[name=title]', 'Fixture assigned task'); await page.selectOption('.sheet select[name=owner_id]', 'p1');
@@ -121,9 +116,12 @@ async function runMember(viewport, tag) {
   if (!(await page.$(`.w-row.done[data-row="${tKey}"]`))) errors.push(tag + ': finished task not visible under Done today');
   await shot(page, `${tag}-member-donetab`, tag === 'phone');
   // add own task
-  if (await page.$('[data-add]')) errors.push(tag + ': member can still add tasks');
+  await page.click('[data-add]'); await page.waitForSelector('.sheet form');
+  if (await page.$('.sheet select[name=owner_id]')) errors.push(tag + ': member can assign to others');
+  await page.fill('.sheet input[name=title]', 'Self-added fixture'); await page.click('.sheet button.primary'); await page.waitForTimeout(200);
+  if (!(await page.textContent('#view')).includes('Self-added fixture')) errors.push(tag + ': self task missing');
   // open detail + post update
-  await page.click('.w-row .w-title >> text=Website dev phase 1'); await page.waitForSelector('[data-update-form]');
+  await page.click('.w-row .w-title >> text=Self-added fixture'); await page.waitForSelector('[data-update-form]');
   await page.fill('[data-update-form] input', 'Halfway there'); await page.click('[data-update-form] button'); await page.waitForTimeout(200);
   await shot(page, `${tag}-member-detail`); await page.click('.sheet [data-close]');
   // leave toggle

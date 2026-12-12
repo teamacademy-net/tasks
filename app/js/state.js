@@ -49,7 +49,7 @@ export const dow = d => { const x = new Date(d + 'T00:00:00Z').getUTCDay(); retu
 export const workingDays = p => (p?.working_days?.length ? p.working_days : [1, 2, 3, 4, 5, 6]);
 export const isWorkingDay = (p, d) => workingDays(p).includes(dow(d));
 export const onLeave = (p, d) => S.leaveDays.some(l => l.person_id === p?.id && l.day === d);
-export const dailyItemsOf = p => p?.contract ? [] : S.dailyItems.filter(i => i.person_id === p?.id && i.active !== false).sort((a, b) => a.sort - b.sort || (a.created_at || '').localeCompare(b.created_at || ''));
+export const dailyItemsOf = p => S.dailyItems.filter(i => i.person_id === p?.id && i.active !== false).sort((a, b) => a.sort - b.sort || (a.created_at || '').localeCompare(b.created_at || ''));
 export const checksOf = (p, d) => S.dailyChecks.filter(c => c.person_id === p?.id && c.day === d);
 /** { state: 'off' | 'leave' | 'none' | 'work', done, total } for a person on a day */
 export function dayStatus(p, d) {

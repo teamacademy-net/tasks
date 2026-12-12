@@ -16,7 +16,7 @@ export function renderTeam(el, rerender, params) {
     <header class="page-head"><div><h1>Team</h1><p class="sub">People, their daily tasks and working days</p></div><div class="row gap"><a class="btn ghost" href="#/history">▦ Daily history</a>${isAdmin() ? '<button class="btn primary" data-new-person>＋ Add person</button>' : ''}</div></header>
     <section class="panel flush"><table class="table"><thead><tr><th>Person</th><th>Daily tasks</th><th>Working days</th><th>Pending</th><th>Today</th></tr></thead><tbody>
       ${people.map(p => { const st = dayStatus(p, todayFor(p)); return `<tr ${isAdmin() ? `data-setup="${p.id}"` : ''} class="${p.active === false ? 'inactive' : ''}">
-        <td><span class="row gap">${avatar(p, 'sm')}<span><b>${esc(p.name)}</b>${p.active === false ? ' <span class="pill">inactive</span>' : ''}<div class="small muted">${esc(p.role)}${p.email ? ' · ' + esc(p.email) : ''}${p.contract ? ' · contract' : ''}${p.user_id || p.last_seen_at ? '' : ' · not signed in yet'}</div></span></span></td>
+        <td><span class="row gap">${avatar(p, 'sm')}<span><b>${esc(p.name)}</b>${p.active === false ? ' <span class="pill">inactive</span>' : ''}<div class="small muted">${esc(p.role)}${p.email ? ' · ' + esc(p.email) : ''}${p.user_id ? '' : ' · not signed up'}</div></span></span></td>
         <td>${dailyItemsOf(p).length || '<span class="muted">—</span>'}</td>
         <td class="small">${workingDays(p).length === 7 ? 'Every day' : DAYS.filter(([n]) => workingDays(p).includes(n)).map(([, l]) => l).join(' ')}</td>
         <td>${S.tasks.filter(t => t.owner_id === p.id && isPending(t)).length}</td>
@@ -42,7 +42,6 @@ export function openSetup(id) {
       </div>
       <div><span class="label">Working days</span><div class="daypick">${DAYS.map(([n, l]) => `<label><input type="checkbox" name="wd" value="${n}" ${workingDays(p).includes(n) ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div>
         <p class="small muted">Daily tasks appear only on these days.</p></div>
-      <label class="check-row"><input type="checkbox" name="contract" ${p.contract ? 'checked' : ''}> Contract staff (no daily ops, no reminders – only tasks you assign)</label>
       <label class="check-row"><input type="checkbox" name="active" ${p.active !== false ? 'checked' : ''}> Active (untick when someone leaves; their history is kept and they can no longer sign in to see tasks)</label>
       <div class="row gap end">${existing && existing.id !== S.me?.id ? '<button type="button" class="btn danger ghost" data-delete-person>Delete person</button>' : ''}<button class="btn primary">${existing ? 'Save details' : 'Add person'}</button></div>
     </form>
@@ -56,7 +55,7 @@ export function openSetup(id) {
     e.preventDefault();
     const wd = $$('input[name=wd]:checked', f).map(x => Number(x.value));
     if (!wd.length) return toast('Pick at least one working day', 'err');
-    const row = { name: f.name.value.trim(), email: f.email.value.trim().toLowerCase() || null, role: f.role.value, time_zone: f.time_zone.value, working_days: wd, active: f.active.checked, contract: f.contract.checked };
+    const row = { name: f.name.value.trim(), email: f.email.value.trim().toLowerCase() || null, role: f.role.value, time_zone: f.time_zone.value, working_days: wd, active: f.active.checked };
     if (!row.name) return toast('Name is required', 'err');
     try {
       const saved = await api.save('person', existing ? { id: existing.id, ...row } : row);

@@ -119,14 +119,15 @@ export function openTaskForm(id, defaults = {}) {
   const existing = id ? S.tasks.find(t => t.id === id) : null;
   const admin = isAdmin();
   const t = existing ? { ...existing } : { owner_id: admin ? (defaults.owner_id || '') : S.me.id, domain_id: S.domains[0]?.id || 'TA', remind_weekly: false, ...defaults };
-  const s = openSheet(existing ? 'Edit task' : admin ? 'Assign a task' : 'Add a task', `
+  const s = openSheet(existing ? 'Edit task' : admin ? 'Assign a task' : "Add an admin's service", `
     <form class="form" novalidate>
       <label>Task name<input name="title" required maxlength="300" value="${esc(t.title)}" placeholder="e.g. Power BI report"></label>
       ${admin ? `<label>For<select name="owner_id" required>${opt('', '— choose a person —', t.owner_id)}${activePeople().filter(p => p.role === 'member').map(p => opt(p.id, p.name, t.owner_id)).join('')}</select></label>
       <label>Note <span class="muted">(optional)</span><textarea name="notes" rows="2" maxlength="4000">${esc(t.notes)}</textarea></label>` : ''}
+      <p class="small muted">${admin ? 'They get a reminder if it isn’t finished in 3 days.' : 'You’ll get a reminder if it isn’t finished in 3 days.'}</p>
       <div class="row gap end">
         ${existing && (admin || existing.created_by === S.me?.id) ? '<button type="button" class="btn danger ghost" data-delete>Delete</button>' : ''}
-        <button class="btn primary">${existing ? 'Save' : admin ? 'Assign task' : 'Add task'}</button></div>
+        <button class="btn primary">${existing ? 'Save' : admin ? 'Assign task' : 'Add'}</button></div>
     </form>`);
   const f = $('form', s.body);
   const del = $('[data-delete]', s.body);

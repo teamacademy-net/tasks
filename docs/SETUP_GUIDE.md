@@ -101,7 +101,6 @@ Run these **in this order**, each in a new query:
 | 17 | `supabase/17_name_email_login.sql` | **Name + e-mail sign-in** (no password, once per device). Also switch on Supabase → Authentication → Sign In / Providers → **Allow anonymous sign-ins**. Admin e-mails can't be used; the admin keeps the private link. | *Success. No rows returned* |
 | 18 | `supabase/18_new_admin_link.sql` | Makes a **new private admin link** (open portal). The old one stops working. Use this instead of re-running 09. | Your new admin link |
 | 19 | `supabase/19_open_admin_portal.sql` | Turns on the **open admin portal** at `/tasks/admin/` (no sign-in, no code; anyone with the address is admin). How to switch it off is written at the top of the file. | *OPEN ADMIN PORTAL is on* |
-| 20 | `supabase/20_contract_staff.sql` | **Contract staff** (Afsana, Mufeesh): no daily ops, no reminders, only tasks you assign. Tick or untick per person under Team. Also shows who has signed in. | *Success. No rows returned* |
 
 **Already set up before 9 Dec?** Run only the files you haven't run yet: 05 (if not done), then 06, 07, 08, 09, 10 and 11.
 

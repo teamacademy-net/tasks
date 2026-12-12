@@ -278,3 +278,4 @@ a.stat:hover { border-color: #CBD3DC; }
 .bar-row select{padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;color:inherit;min-height:40px;min-width:200px}
 .panel .empty{padding:14px 0}
 @media (max-width:600px){.week{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.week .chip-s{padding:3px 6px}.page-head .row.gap{width:100%}}
+.w-sec .panel-head h2{margin:0}.w-sec .panel-head p{margin:2px 0 0}.w-count{font-weight:700;color:var(--muted);font-size:.9rem}
