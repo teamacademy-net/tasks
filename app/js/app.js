@@ -99,34 +99,27 @@ setInterval(() => refresh(), 60000);
 window.addEventListener('cc:refresh', () => refresh(true));
 
 // ---------------------------------------------------------------- sign-in
-function loginScreen(msg = '', mode = 'join') {
-  const pw = mode === 'password';
+function loginScreen(msg = '') {
   app.innerHTML = `
     <div class="login">
       <div class="login-card">
         <img src="${ICON}" alt="" class="logo">
         <h1>${esc(APP_NAME)}</h1>
-        <p class="muted">${pw ? 'Sign in with your password.' : 'Enter your name and e-mail.'}</p>
+        <p class="muted">Enter your name and e-mail.</p>
         ${msg ? `<p class="notice">${esc(msg)}</p>` : ''}
         <form class="form" data-login>
-          ${pw ? '' : '<label>Your name<input name="name" required autocomplete="name" placeholder="e.g. Afrin"></label>'}
+          <label>Your name<input name="name" required autocomplete="name" placeholder="e.g. Afrin"></label>
           <label>Your e-mail<input type="email" name="email" required autocomplete="email" inputmode="email"></label>
-          ${pw ? '<label>Password<input type="password" name="password" required autocomplete="current-password"></label>' : ''}
-          <button class="btn primary block">${pw ? 'Sign in' : 'Continue'}</button>
+          <button class="btn primary block">Continue</button>
         </form>
-        <p class="small center"><button class="link" data-mode="${pw ? 'join' : 'password'}">${pw ? '← Back' : 'I have a password'}</button></p>
       </div>
     </div>`;
   const f = $('[data-login]');
-  $$('[data-mode]').forEach(btn => btn.onclick = () => loginScreen('', btn.dataset.mode));
   f.addEventListener('submit', async e => {
     e.preventDefault();
     const btn = $('button.primary', f); btn.disabled = true;
-    try {
-      if (pw) await api.signInPassword(f.email.value.trim(), f.password.value);
-      else await api.joinTeam(f.name.value.trim(), f.email.value.trim());
-      await start();
-    } catch (err) {
+    try { await api.joinTeam(f.name.value.trim(), f.email.value.trim()); await start(); }
+    catch (err) {
       btn.disabled = false;
       toast(/anonymous/i.test(err.message) ? 'Sign-in is not switched on yet. Please tell Dinesh.' : err.message, 'err');
     }

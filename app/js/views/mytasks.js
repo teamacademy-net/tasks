@@ -70,9 +70,9 @@ export function renderMyTasks(el) {
       </ul></section>` : ''}
 
     <section class="panel">
-      <div class="panel-head"><h2>To do</h2><button class="btn primary small" data-add>＋ Add task</button></div>
+      <div class="panel-head"><h2>To do</h2>${S.me?.role === 'admin' ? '<button class="btn primary small" data-add>＋ Add task</button>' : ''}</div>
       ${dayNote ? `<p class="small muted day-note">${dayNote}</p>` : ''}
-      ${todo.length ? `<ul class="w-list">${todo.map(row).join('')}</ul>` : `<p class="empty">${total ? 'All done for today. Great work!' : 'Nothing to do yet. Use ＋ Add task to add your work.'}</p>`}
+      ${todo.length ? `<ul class="w-list">${todo.map(row).join('')}</ul>` : `<p class="empty">${total ? 'All done for today. Great work!' : 'Nothing to do right now.'}</p>`}
     </section>
 
     ${done.length ? `<section class="panel"><div class="panel-head"><h2>Completed today</h2><span class="muted small">${done.length}</span></div>
@@ -90,7 +90,7 @@ export function renderMyTasks(el) {
   $$('[data-finish]', el).forEach(b => b.onclick = e => { e.stopPropagation(); const k = b.dataset.finish; k.startsWith('d:') ? finishDaily(item(k), me) : markDone(task(k)); });
   $$('[data-undo]', el).forEach(b => b.onclick = e => { e.stopPropagation(); const k = b.dataset.undo; k.startsWith('d:') ? undoDaily(item(k), me) : reopen(task(k)); });
   $$('[data-row^="t:"]', el).forEach(r => r.onclick = e => { if (!e.target.closest('a,button')) openTaskDetail(r.dataset.row.slice(2)); });
-  $('[data-add]', el).onclick = () => openTaskForm();
+  const add = $('[data-add]', el); if (add) add.onclick = () => openTaskForm();
   const leaveBtn = $('[data-leave]', el) || $('[data-leave-off]', el);
   if (leaveBtn) leaveBtn.onclick = async () => {
     try {

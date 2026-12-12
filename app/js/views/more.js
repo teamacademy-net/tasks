@@ -11,7 +11,7 @@ export function renderMore(el) {
     <header class="page-head"><div><h1>More</h1></div></header>
     <nav class="menu panel">
       ${isAdmin() ? '<a href="#/import">⇅ Import tasks from Excel / export everything</a>' : ''}
-      <a href="#/account">🔑 My account & password</a>
+      <a href="#/account">👤 My account</a>
       <button data-signout>↩ Sign out</button>
     </nav>
     <p class="muted small">Signed in as ${esc(S.me?.name || S.me?.authEmail)} · ${esc(S.me?.role || 'no role')}</p>`;
@@ -83,7 +83,7 @@ export async function renderActivity(el) {
 export function renderAccount(el) {
   el.innerHTML = `<header class="page-head"><h1>My account</h1>${S.me?.role === 'member' ? '<a class="btn ghost small" href="#/">← Back</a>' : ''}</header>
     <section class="card"><p><b>${esc(S.me?.name || '')}</b><br><span class="muted">${esc(S.me?.authEmail || '')} · ${esc(S.me?.role || '')}</span></p></section>
-    ${S.me?.adminLink ? '' : `<section class="card"><h2>Set a new password</h2>
+    ${true ? '' : `<section class="card"><h2>Set a new password</h2>
       <form class="form" data-pw><label>New password (min 8 characters)<input type="password" name="pw" minlength="8" required autocomplete="new-password"></label>
       <button class="btn primary">Update password</button></form></section>`}
     ${S.me?.role === 'admin' ? `<section class="card"><h2>More</h2><p><a href="#/mine">☀ My own tasks and checklist</a></p><p><a href="#/import">⇅ Import tasks from Excel</a></p></section>` : ''}

@@ -51,6 +51,8 @@
   const dailyChecks = [{ id: 'dc1', item_id: 'di0', person_id: 'p1', day: todayIST, note: '3 videos', proof: [], done_at: new Date().toISOString() },
     { id: 'dc2', item_id: 'di3', person_id: 'p2', day: d(-1), proof: [] }];
   const leaveDays = [];
+  people.push({ id: 'p4', name: 'Kavi', email: 'kavi@test.local', role: 'member', active: true, contract: true, user_id: null, last_seen_at: new Date().toISOString() });
+  dailyItems.push({ id: 'di9', person_id: 'p4', title: 'Hidden for contract', sort: 9, active: true });
   people.forEach(p => { p.working_days = [1, 2, 3, 4, 5, 6, 7]; p.time_zone = 'Asia/Kolkata'; });
   tasks.push(T('Website dev phase 1', 'TS', null, 'p1', null, 'P2', 'Not started', { created_by: 'p1', created_at: d(-9) + 'T09:00:00Z' }),
     T('Send CPHQ batch schedule', 'TA', null, 'p1', d(2), 'P2', 'Not started', { remind_weekly: true, created_at: d(-1) + 'T09:00:00Z' }),
